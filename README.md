@@ -52,7 +52,7 @@ Python (FastAPI, OpenCV, ONNX / NCNN, scikit-learn, Ultralytics YOLO11) · Postg
 
 No hardware needed: the simulator publishes a virtual herd and barn, and the mock rover streams a synthetic camera.
 
-Full setup: [docs/setup.md](docs/setup.md) · Design: [docs/architecture.md](docs/architecture.md) · ML: [docs/ml.md](docs/ml.md) · Collar: [docs/collar.md](docs/collar.md) · Barn: [docs/barn.md](docs/barn.md) · Hosting: [docs/hosting.md](docs/hosting.md) · Demo: [docs/demo.md](docs/demo.md) · Real deployment: [docs/deployment.md](docs/deployment.md) · Autostart: [docs/autostart.md](docs/autostart.md) · Plain-language guide (Hinglish): [docs/GUIDE.md](docs/GUIDE.md)
+Full setup: [docs/setup.md](docs/setup.md) · Design: [docs/architecture.md](docs/architecture.md) · ML: [docs/ml.md](docs/ml.md) · Collar: [docs/collar.md](docs/collar.md) · Drone camera: [docs/drone.md](docs/drone.md) · Barn: [docs/barn.md](docs/barn.md) · Hosting: [docs/hosting.md](docs/hosting.md) · Demo: [docs/demo.md](docs/demo.md) · Real deployment: [docs/deployment.md](docs/deployment.md) · Autostart: [docs/autostart.md](docs/autostart.md) · Plain-language guide (Hinglish): [docs/GUIDE.md](docs/GUIDE.md)
 
 ## Layout
 
@@ -63,6 +63,7 @@ Full setup: [docs/setup.md](docs/setup.md) · Design: [docs/architecture.md](doc
 | `ml/` | Disease model + knowledge base, anomaly detector + evaluation, YOLO detector |
 | `simulator/` | Virtual herd and barn station publishing to MQTT, labelled datasets |
 | `rover/` | Rover server for the Pi: drivers (real + mock), vision, safety, controller |
+| `drone/` | Drone camera: stream from the drone's Pi, detection on rover Pi #2 ([docs/drone.md](docs/drone.md)) |
 | `web/` | React + Vite dashboard |
 | `firmware/` | ESP32 / ESP8266 collars, ESP-NOW gateway, Arduino UNO bridge (PlatformIO) |
 | `barn/` | Sense HAT station and UNO serial publishers for the Pi |

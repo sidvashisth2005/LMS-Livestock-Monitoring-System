@@ -1,7 +1,7 @@
 #!/bin/bash
 # Control the LMS services on the Pi. Run ON the Pi:
 #   ~/lms-rover/infra/pi/lms-pi.sh install          copy units to systemd (once, after each deploy)
-#   ~/lms-rover/infra/pi/lms-pi.sh start rover      start one: rover | sensehat | uno | pixy
+#   ~/lms-rover/infra/pi/lms-pi.sh start rover      start one: rover | sensehat | uno | pixy | dronecam | dronevision
 #   ~/lms-rover/infra/pi/lms-pi.sh enable rover     start it at every boot too
 #   ~/lms-rover/infra/pi/lms-pi.sh stop all         stop everything
 #   ~/lms-rover/infra/pi/lms-pi.sh status           what is running
@@ -9,8 +9,10 @@
 # rover and pixy cannot run together (both need the Pixy camera); starting one stops the other.
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
-declare -A UNIT=([rover]=lms-rover [sensehat]=lms-sensehat [uno]=lms-uno-bridge [pixy]=lms-pixy-stream)
-ALL="rover sensehat uno pixy"
+declare -A UNIT=([rover]=lms-rover [sensehat]=lms-sensehat [uno]=lms-uno-bridge [pixy]=lms-pixy-stream
+                [dronecam]=lms-drone-cam [dronevision]=lms-drone-vision)
+# dronecam runs on the drone's Pi, dronevision on rover Pi #2
+ALL="rover sensehat uno pixy dronecam dronevision"
 
 units() {
   local which="${1:-all}"

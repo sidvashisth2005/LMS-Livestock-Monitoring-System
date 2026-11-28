@@ -5,6 +5,7 @@ make_camera("video:cows.mp4")  loop a video file (testing detection without a ba
 make_camera("synthetic")       a green ball wandering over a field (tests follow mode)
 make_camera("picamera2")       Pi Camera (final build)
 make_camera("pixy2")           Pixy2 raw frames over USB (temporary camera)
+make_camera("mjpeg:http://10.0.0.5:8090/stream.mjpg")   another Pi's camera over Wi-Fi (the drone)
 """
 
 import math
@@ -182,7 +183,79 @@ class Pixy2Camera(Camera):
         self.pixy.video_resume()
 
 
-def make_camera(spec: str) -> Camera:
+class MjpegCamera(Camera):
+    """Frames from another machine's MJPEG stream over Wi-Fi (e.g. the drone's camera Pi).
+
+    Reconnects by itself when the stream drops (drone out of range, Pi rebooting); `read()`
+    returns None while no frame has arrived for `stale_s`, so a frozen picture is never shown.
+    """
+
+    def __init__(self, url: str, headers: dict | None = None, stale_s: float = 3.0):
+        self.url = url
+        self.headers = headers or {}
+        self.stale_s = stale_s
+        self.name = f"mjpeg {url.split('?')[0]}"
+        self.connected = False
+        self._last = 0.0
+        self._buf = b""
+        self._resp = None
+        super().__init__()
+
+    def _open(self):
+        import urllib.request
+
+        req = urllib.request.Request(self.url, headers=self.headers)
+        self._resp = urllib.request.urlopen(req, timeout=5)
+        self._buf = b""
+        self.connected = True
+
+    def _grab(self):
+        try:
+            if self._resp is None:
+                self._open()
+            while True:
+                start = self._buf.find(b"\xff\xd8")
+                end = self._buf.find(b"\xff\xd9", start + 2) if start >= 0 else -1
+                if end >= 0:
+                    jpg, self._buf = self._buf[start : end + 2], self._buf[end + 2 :]
+                    frame = cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR)
+                    if frame is not None:
+                        self._last = time.time()
+                        return frame
+                    continue
+                chunk = self._resp.read1(65536) if hasattr(self._resp, "read1") else self._resp.read(16384)
+                if not chunk:
+                    raise ConnectionError("stream ended")
+                self._buf = (self._buf + chunk)[-2_000_000:]  # never grow without bound
+        except Exception:
+            self._drop()
+            time.sleep(1)  # the _loop sleeps a little more; retry about once a second
+            return None
+
+    def _drop(self):
+        self.connected = False
+        if self._resp is not None:
+            try:
+                self._resp.close()
+            except Exception:
+                pass
+        self._resp = None
+
+    def read(self):
+        if time.time() - self._last > self.stale_s:
+            return None
+        return super().read()
+
+    def close(self):
+        self._running = False
+        self._drop()  # unblocks a pending read
+        self._thread.join(timeout=2)
+
+
+def make_camera(spec: str, headers: dict | None = None) -> Camera:
+    """`headers` only matter for `mjpeg:URL` (e.g. the drone token)."""
+    if spec.startswith("mjpeg:"):
+        return MjpegCamera(spec[len("mjpeg:") :], headers)
     if spec == "synthetic":
         return SyntheticCamera()
     if spec == "picamera2":

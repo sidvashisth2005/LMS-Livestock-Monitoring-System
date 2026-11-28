@@ -23,7 +23,8 @@ else
   sed -e "s|^MQTT_HOST=.*|MQTT_HOST=${LAPTOP_IP}|" \
       -e "s|^MQTT_USER=.*|MQTT_USER=$(get MQTT_USER)|" \
       -e "s|^MQTT_PASSWORD=.*|MQTT_PASSWORD=$(get MQTT_PASSWORD)|" \
-      -e "s|^ROVER_TOKEN=.*|ROVER_TOKEN=$(get ROVER_TOKEN)|" infra/pi/pi.env.example \
+      -e "s|^ROVER_TOKEN=.*|ROVER_TOKEN=$(get ROVER_TOKEN)|" \
+      -e "s|^DRONE_TOKEN=.*|DRONE_TOKEN=$(get DRONE_TOKEN)|" infra/pi/pi.env.example \
     | ssh -o BatchMode=yes "$PI" 'cat > ~/lms-rover/.env && chmod 600 ~/lms-rover/.env'
   echo "created ~/lms-rover/.env on the Pi (MQTT_HOST=$LAPTOP_IP, secrets copied from the laptop .env)"
 fi

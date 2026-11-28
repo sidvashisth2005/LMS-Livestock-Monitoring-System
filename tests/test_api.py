@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.api import auth
+from backend.api import drone as drone_api
 from backend.api import rover as rover_api
 from backend.api.main import RedactTokens, app
 from backend.config import settings
@@ -21,6 +22,8 @@ TEST_SETTINGS = dataclasses.replace(
     jwt_secret="x" * 32,
     rover_url="http://rover.test",
     rover_token="rover-secret",
+    drone_url="http://drone.test",
+    drone_token="drone-secret",
 )
 
 
@@ -35,6 +38,7 @@ def _app_client():
 def client(_app_client, monkeypatch):
     monkeypatch.setattr(auth, "settings", TEST_SETTINGS)
     monkeypatch.setattr(rover_api, "settings", TEST_SETTINGS)
+    monkeypatch.setattr(drone_api, "settings", TEST_SETTINGS)
     monkeypatch.setattr(auth.time, "sleep", lambda s: None)  # skip the anti-guessing delay
     return _app_client
 
@@ -124,3 +128,21 @@ def test_herd_endpoints_with_database(client):
         assert "points" in hist
     assert client.get("/api/animals/NO_SUCH_COW", headers=h).status_code == 404
     assert isinstance(client.get("/api/alerts?open=false&limit=5", headers=h).json(), list)
+
+
+def test_drone_proxy_needs_login_sends_token_and_hides_401(client, monkeypatch):
+    assert client.get("/api/drone/status").status_code == 401
+    seen = {}
+
+    async def fake_request(self, method, url, **kw):
+        seen["url"], seen["headers"] = str(url), kw.get("headers")
+        if seen["headers"] == {"X-Drone-Token": "drone-secret"}:
+            return httpx.Response(200, json={"link": True, "seen": {"cow": 2}})
+        return httpx.Response(401, json={"detail": "drone token required"})
+
+    monkeypatch.setattr(httpx.AsyncClient, "request", fake_request)
+    h = login(client)
+    assert client.get("/api/drone/status", headers=h).json() == {"link": True, "seen": {"cow": 2}}
+    assert seen["url"] == "http://drone.test/status"
+    monkeypatch.setattr(drone_api, "settings", dataclasses.replace(TEST_SETTINGS, drone_token="wrong"))
+    assert client.get("/api/drone/status", headers=h).status_code == 502

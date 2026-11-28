@@ -28,6 +28,9 @@ class Settings:
     jwt_secret: str = os.environ.get("API_JWT_SECRET", "")
     rover_url: str = os.environ.get("ROVER_URL", "")
     rover_token: str = os.environ.get("ROVER_TOKEN", "")
+    # drone vision server on rover Pi #2 (it reads the drone Pi's camera over Wi-Fi)
+    drone_url: str = os.environ.get("DRONE_URL", "")
+    drone_token: str = os.environ.get("DRONE_TOKEN", "")
     telegram_token: str = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     telegram_chat_id: str = os.environ.get("TELEGRAM_CHAT_ID", "")
 

@@ -91,7 +91,7 @@ def coco_view(data_dir: Path) -> Path:
             shutil.copytree(src, dst)
     for cache in view.rglob("*.cache"):
         cache.unlink()
-    known = {0: "person", COCO_COW: "cow"}
+    known = {0: "person", 18: "sheep", COCO_COW: "cow"}
     names = "\n".join(f"  {i}: {known.get(i, f'c{i}')}" for i in range(80))
     yaml = view / "data.yaml"
     yaml.write_text(f"path: {view}\ntrain: images/val\nval: images/val\nnames:\n{names}\n")

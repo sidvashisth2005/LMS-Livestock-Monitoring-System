@@ -7,6 +7,7 @@ BARN_ENV_SUB = f"{PREFIX}/barn/+/env"
 BARN_EVENT_SUB = f"{PREFIX}/barn/+/event"
 ROVER_STATUS_SUB = f"{PREFIX}/rover/+/status"
 ROVER_DETECTIONS_SUB = f"{PREFIX}/rover/+/detections"
+DRONE_DETECTIONS_SUB = f"{PREFIX}/drone/+/detections"
 ALERTS = f"{PREFIX}/alerts"
 
 
@@ -33,6 +34,11 @@ def rover_status(rover_id: str) -> str:
 
 def rover_detections(rover_id: str) -> str:
     return f"{PREFIX}/rover/{rover_id}/detections"
+
+
+def drone_detections(drone_id: str) -> str:
+    """Same DetectionsMsg as the rover; its rover_id field holds the drone id."""
+    return f"{PREFIX}/drone/{drone_id}/detections"
 
 
 def device_id(topic: str) -> str:

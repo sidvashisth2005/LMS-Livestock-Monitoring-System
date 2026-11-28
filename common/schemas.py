@@ -92,7 +92,10 @@ class Detection(BaseModel):
 
 
 class DetectionsMsg(BaseModel):
-    """Objects the rover camera sees. Topic: lms/rover/{rover_id}/detections"""
+    """Objects the rover camera sees. Topic: lms/rover/{rover_id}/detections
+
+    The drone camera sends the same message on lms/drone/{drone_id}/detections, with the
+    drone id in rover_id (stored in the same detections table)."""
 
     rover_id: str
     ts: float = Field(default_factory=now)

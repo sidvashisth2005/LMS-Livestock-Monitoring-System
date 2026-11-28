@@ -2,11 +2,13 @@
 #   .\infra\run_all.ps1                 services + ingest + processor + notifier + API + Pi watcher
 #   .\infra\run_all.ps1 -Simulator      ...plus the 50-cow simulator (48 h backfill + demo events)
 #   .\infra\run_all.ps1 -MockRover      ...plus a laptop rover (mock motors, synthetic camera)
+#   .\infra\run_all.ps1 -MockDrone      ...plus a laptop "drone" (webcam -> drone vision server on :8081);
+#                                       needs DRONE_URL=http://127.0.0.1:8081 in .env
 #   .\infra\run_all.ps1 -Tunnel         ...plus a public https link via Cloudflare quick tunnel
 #   .\infra\run_all.ps1 -Collar auto    ...plus a collar on this laptop's USB (UNO backup, or an ESP32
 #                                       without Wi-Fi); -Collar COM5 for a fixed port
 # Stop everything with .\infra\stop_all.ps1. Logs go to logs\*.log.
-param([switch]$Simulator, [switch]$MockRover, [switch]$Tunnel, [string]$Collar = "")
+param([switch]$Simulator, [switch]$MockRover, [switch]$MockDrone, [switch]$Tunnel, [string]$Collar = "")
 
 $Root = Split-Path -Parent $PSScriptRoot
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
@@ -40,6 +42,11 @@ if ($Simulator) {
 }
 if ($MockRover) {
     Start-Part "rover" @("-m", "rover.server", "--mock", "--camera", "synthetic", "--port", "8080", "--mqtt", "127.0.0.1")
+}
+if ($MockDrone) {
+    Start-Part "dronecam" @("-m", "drone.camera_stream", "--camera", "webcam", "--port", "8090")
+    Start-Part "dronevision" @("-m", "drone.vision_server", "--source", "mjpeg:http://127.0.0.1:8090/stream.mjpg",
+        "--detector", "yolo:ml/detection/models/coco_yolo11n.onnx", "--port", "8081", "--mqtt", "127.0.0.1")
 }
 if ($Collar) {
     Start-Part "collar" @("-m", "barn.serial_bridge", "--port", $Collar)

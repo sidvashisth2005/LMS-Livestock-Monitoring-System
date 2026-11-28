@@ -1,0 +1,91 @@
+# LMS S550 hexacopter: soft landing, rangefinder, battery failsafe, Pi companion link.
+# Load in Mission Planner: CONFIG > Full Parameter List > Load from file > Write Params, then reboot.
+# Mission Planner reports any name it doesn't know (different ArduPilot version, or a feature
+# left out of the 1 MB "Pixhawk1-1M" build). Set those by hand from the comments below.
+# Check every value after loading. Fly the first tests low, over grass, props checked.
+
+# ---------------- Frame ----------------
+# Hexa X (S550)
+FRAME_CLASS,2
+FRAME_TYPE,1
+
+# ---------------- Downward LiDAR (Benewake TF-Luna / TFmini-S) ----------------
+# Wire it to the Pixhawk "SERIAL 4/5" port: LiDAR TX -> Pixhawk RX4, LiDAR RX -> TX4, 5V, GND.
+# Do NOT use a Sharp IR distance sensor outdoors: sunlight blinds it.
+SERIAL4_PROTOCOL,9
+SERIAL4_BAUD,115
+# 20 = Benewake serial (TFmini / TFmini-S / TF-Luna in serial mode)
+RNGFND1_TYPE,20
+# 25 = pointing down
+RNGFND1_ORIENT,25
+# Copter 4.5 and older (centimetres). On 4.6+ these are RNGFND1_MIN / RNGFND1_MAX in METRES
+# (0.2 / 7.0) and RNGFND1_GNDCLR in metres.
+RNGFND1_MIN_CM,20
+RNGFND1_MAX_CM,700
+# MEASURE THIS: distance from the LiDAR lens to the ground with the drone standing on its legs
+RNGFND1_GNDCLEAR,10
+
+# ---------------- Landing ----------------
+# Final descent speed, cm/s (30 is the minimum allowed = gentlest)
+LAND_SPEED,30
+# Below this height (cm) LAND switches to the slow LAND_SPEED. With the LiDAR it knows the real height.
+LAND_ALT_LOW,1000
+# Faster descent above LAND_ALT_LOW: 0 = use WPNAV_SPEED_DN (cm/s)
+LAND_SPEED_HIGH,0
+WPNAV_SPEED_DN,100
+# Max descent the pilot can command in Loiter/AltHold (cm/s): the stick can't slam it down
+PILOT_SPEED_DN,100
+# Pilot may nudge position during LAND
+LAND_REPOSITION,1
+# RTL: climb to 15 m, come home, then land (RTL_ALT_FINAL 0 = land)
+RTL_ALT,1500
+RTL_ALT_FINAL,0
+
+# ---------------- Battery failsafe (3S LiPo via power module) ----------------
+# Land BEFORE the battery sags: a sagging battery at touchdown = motors can't brake = hard landing
+BATT_MONITOR,4
+BATT_LOW_VOLT,10.5
+BATT_CRT_VOLT,10.2
+BATT_LOW_TIMER,10
+# 1 = Land, 2 = RTL
+BATT_FS_LOW_ACT,1
+BATT_FS_CRT_ACT,1
+
+# ---------------- Raspberry Pi on TELEM2 (MAVLink) ----------------
+# Pi GPIO14 (TX, pin 8) -> TELEM2 RX (pin 3); Pi GPIO15 (RX, pin 10) -> TELEM2 TX (pin 2); GND pin 6 -> pin 6.
+# Never connect TELEM2's 5V pin to the Pi.
+SERIAL2_PROTOCOL,2
+SERIAL2_BAUD,921
+
+# ---------------- Precision landing on the ArUco pad ----------------
+# (ardupilot.org/copter/docs/precision-landing-and-loiter.html, ardupilot.org/dev/docs/mavlink-precision-landing.html)
+# Set PLND_ENABLED to 1 once the bench test works (Pi sends LANDING_TARGET, Mission Planner's
+# MAVLink Inspector shows it, the PL log has TAcq = 1 with the pad in view). Then refresh params:
+# the other PLND_* appear only after enabling. Not in every 1 MB build.
+PLND_ENABLED,0
+# 1 = target angles from the companion computer (our Pi: drone/landing_guard.py)
+PLND_TYPE,1
+# don't start the final descent while more than 2.5 m sideways from the pad (0 = always descend)
+PLND_XY_DIST_MAX,2.5
+# pad lost: retry the approach (up to PLND_RET_MAX times), then land normally
+PLND_STRICT,1
+PLND_RET_MAX,3
+# measure and set: camera position from the Pixhawk, metres (X forward, Y right, Z down)
+# PLND_CAM_POS_X,0.10
+# PLND_CAM_POS_Y,0
+# PLND_CAM_POS_Z,0.05
+
+# ---------------- Geofence (autonomous flights stay close) ----------------
+# needs a GPS fix to arm. Breach -> RTL (or Land if no GPS). Missions stay within 30 m up and 43 m out (60 m square).
+FENCE_ENABLE,1
+# 3 = max altitude + circle around home
+FENCE_TYPE,3
+FENCE_ALT_MAX,40
+FENCE_RADIUS,50
+FENCE_ACTION,1
+
+# ---------------- Autonomous missions (drone/mission.py) ----------------
+# the Pi uploads the mission while disarmed. The pilot arms in Loiter, flips to AUTO and raises
+# the throttle a little: take-off starts. Flip back to Loiter at any moment to take over.
+# Lose the RC link -> RTL (lands at home)
+FS_THR_ENABLE,1

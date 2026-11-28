@@ -29,6 +29,7 @@ ROUTES = {
     topics.BARN_EVENT_SUB: ("event", StationEventMsg, "station_id"),
     topics.ROVER_STATUS_SUB: ("rover_status", RoverStatusMsg, "rover_id"),
     topics.ROVER_DETECTIONS_SUB: ("detections", DetectionsMsg, "rover_id"),
+    topics.DRONE_DETECTIONS_SUB: ("detections", DetectionsMsg, "rover_id"),
 }
 STREAM_MAXLEN = 2_000_000
 DEAD_MAXLEN = 10_000

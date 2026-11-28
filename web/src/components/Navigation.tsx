@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Bell, Bot, Cloud, LayoutGrid, Leaf, LogOut, Menu, Stethoscope, X } from "lucide-react";
+import { Bell, Bot, Cloud, LayoutGrid, Leaf, LogOut, Menu, Stethoscope, Video, X } from "lucide-react";
 import { useAuth } from "../auth";
 
 const navItems = [
@@ -8,6 +8,7 @@ const navItems = [
   { path: "/alerts", label: "Alerts", icon: Bell },
   { path: "/environment", label: "Barn", icon: Cloud },
   { path: "/rover", label: "Rover", icon: Bot },
+  { path: "/live", label: "Live view", icon: Video },
   { path: "/disease", label: "Disease check", icon: Stethoscope },
 ];
 

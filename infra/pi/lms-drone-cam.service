@@ -1,0 +1,15 @@
+[Unit]
+Description=LMS drone camera stream (raw MJPEG over Wi-Fi) on :8090 - runs on the DRONE Pi
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/lms-rover
+EnvironmentFile=/home/pi/lms-rover/.env
+ExecStart=/home/pi/lms-venv/bin/python -m drone.camera_stream
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
