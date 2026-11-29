@@ -1,0 +1,70 @@
+{
+  "data": "D:/lms-ml/data/aerial/data.yaml",
+  "epochs_trained": 45,
+  "note": "run stopped at epoch 46/50 (GPU fault after sleep); mAP50 had plateaued at 0.775-0.776 since epoch 42",
+  "baseline": {
+    "mAP50": 0.0964,
+    "mAP50_95": 0.0414,
+    "precision": 0.1459,
+    "recall": 0.2687,
+    "person": {
+      "mAP50": 0.1128,
+      "precision": 0.0335,
+      "recall": 0.3228
+    },
+    "sheep": {
+      "mAP50": 0.0212,
+      "precision": 0.1175,
+      "recall": 0.1145
+    },
+    "cow": {
+      "mAP50": 0.1552,
+      "precision": 0.2868,
+      "recall": 0.3689
+    }
+  },
+  "fine_tuned_416": {
+    "mAP50": 0.7062,
+    "mAP50_95": 0.3951,
+    "precision": 0.7819,
+    "recall": 0.6841,
+    "ms_per_image_cpu": 17.1,
+    "cow": {
+      "mAP50": 0.9428,
+      "precision": 0.9078,
+      "recall": 0.9236
+    },
+    "person": {
+      "mAP50": 0.2465,
+      "precision": 0.6193,
+      "recall": 0.1988
+    },
+    "sheep": {
+      "mAP50": 0.9293,
+      "precision": 0.8185,
+      "recall": 0.9301
+    }
+  },
+  "fine_tuned_640": {
+    "mAP50": 0.7778,
+    "mAP50_95": 0.457,
+    "precision": 0.8428,
+    "recall": 0.7426,
+    "ms_per_image_cpu": 32.8,
+    "cow": {
+      "mAP50": 0.9644,
+      "precision": 0.9295,
+      "recall": 0.9461
+    },
+    "person": {
+      "mAP50": 0.4002,
+      "precision": 0.6965,
+      "recall": 0.3145
+    },
+    "sheep": {
+      "mAP50": 0.9688,
+      "precision": 0.9023,
+      "recall": 0.9673
+    }
+  }
+}

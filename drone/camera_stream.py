@@ -212,7 +212,7 @@ def main():
     ap.add_argument(
         "--guard-detector",
         default=os.environ.get("DRONE_GUARD_DETECTOR", ""),
-        help="detector for the landing-spot check, e.g. yolo:ml/detection/models/coco_yolo11n.onnx (cows + people)",
+        help="landing-spot check detector, e.g. yolo:ml/detection/models/coco_yolo11n.onnx (close-up people, animals)",
     )
     ap.add_argument(
         "--allow-hold",

@@ -30,6 +30,8 @@ ml/**/runs/
 !ml/detection/models/coco_yolo11n_ncnn_model/
 !ml/detection/models/coco_yolo11n_416.onnx
 !ml/detection/models/coco_yolo11n_416_ncnn_model/
+!ml/detection/models/aerial.onnx
+!ml/detection/models/aerial_ncnn_model/
 ml/detection/models/cow_ncnn_model/__pycache__/
 ml/**/artifacts/*.joblib
 
@@ -54,3 +56,4 @@ ml/detection/models/cow_ncnn_model/model_ncnn.py
 # large media kept beside the repo, not in git
 *.pptx
 *.mp4
+ml/detection/models/aerial_ncnn_model/model_ncnn.py

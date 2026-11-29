@@ -3,7 +3,7 @@ serves the annotated picture to the laptop dashboard (through the backend's /api
 
 On rover Pi #2:
   python -m drone.vision_server --source mjpeg:http://DRONE_PI_IP:8090/stream.mjpg \
-      --detector yolo:ml/detection/models/coco_yolo11n.onnx --mqtt LAPTOP_IP
+      --detector yolo:ml/detection/models/aerial.onnx@416 --mqtt LAPTOP_IP
 On a laptop (no drone): --source webcam | synthetic | video:FILE
 
 Endpoints:

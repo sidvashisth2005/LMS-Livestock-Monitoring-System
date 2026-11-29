@@ -19,7 +19,7 @@ talks to rover Pi #2. Rover Pi #2 talks to the laptop. The browser only talks to
 | Machine | Service | Command (by hand) |
 |---|---|---|
 | Drone Pi | `lms-drone-cam` | `python -m drone.camera_stream --camera picamera2` |
-| Rover Pi #2 | `lms-drone-vision` | `python -m drone.vision_server --source mjpeg:http://DRONE_PI_IP:8090/stream.mjpg --detector yolo:ml/detection/models/coco_yolo11n.onnx --mqtt LAPTOP_IP` |
+| Rover Pi #2 | `lms-drone-vision` | `python -m drone.vision_server --source mjpeg:http://DRONE_PI_IP:8090/stream.mjpg --detector yolo:ml/detection/models/aerial.onnx@416 --mqtt LAPTOP_IP` |
 | Rover Pi #1 | `lms-rover` (unchanged) | `python -m rover.server ...` |
 | Laptop | API + workers | `.\infra\run_all.ps1` |
 
@@ -87,13 +87,64 @@ picture on your phone to see detections.
 
 ## Limits today
 
-- The detector was trained on **ground-level** cow pictures. From 15–35 m up, cows look
-  small and different, so expect weak detection until the model is trained on aerial images
-  (step 2 of the drone plan in `LMS.pdf`).
+- The drone feed uses `aerial.onnx`, which was trained on drone pictures. It finds cows and
+  sheep well. It is **weak on people seen from high up**, because they are tiny. See
+  [Aerial model](#aerial-model) below.
 - Rover Pi #2 runs about 8 detections per second on a Pi 4. The drone stream is 15 fps, and
   the detector always takes the newest frame, so it stays live (no growing delay).
 - Detections are not GPS-tagged yet. The landing guard below reads the Pixhawk, but the
   dashboard's cow detection doesn't use it yet.
+
+## Aerial model
+
+`ml/detection/models/aerial.onnx` (with `aerial_ncnn_model/` for NCNN) is YOLO11n fine-tuned
+to find **cow, person and sheep** in pictures taken from a drone looking down. Rover Pi #2
+uses it for the drone feed: `DRONE_DETECTOR=yolo:ml/detection/models/aerial.onnx@416`.
+
+**Training data**
+
+`python -m ml.detection.prepare_aerial --no-opencows` builds the dataset: 8,267 training and
+1,732 validation images.
+
+| Source | What it gives |
+|---|---|
+| [WAID](https://github.com/xiaohuicui/WAID) | Cattle and sheep from drones, plus other animals as "not a cow" examples. The WAID test split is left out |
+| [VisDrone2019-DET](https://github.com/VisDrone/VisDrone-Dataset) | People in drone footage over towns |
+
+Training ran on an RTX 3050 Laptop GPU at 640 px for 45 epochs. Scores stopped improving
+after epoch 42.
+
+**Results** on the 1,732 validation images (mAP50; P = precision, R = recall):
+
+| Model | All | Cow | Sheep | Person |
+|---|---|---|---|---|
+| Stock COCO YOLO11n, 640 | 0.096 | 0.155 | 0.021 | 0.113 |
+| aerial, 640 | 0.778 | 0.964 (P 0.93, R 0.95) | 0.969 (P 0.90, R 0.97) | 0.400 (P 0.70, R 0.31) |
+| **aerial, 416 (Pi export)** | 0.706 | 0.943 (P 0.91, R 0.92) | 0.929 (P 0.82, R 0.93) | 0.247 (P 0.62, R 0.20) |
+
+The exported 416 model runs about twice as fast as 640 (17 vs 33 ms per image on a laptop
+CPU). At 416 the cow score drops only from 0.964 to 0.943. The ONNX and NCNN exports give the
+same results through `rover/vision.py`.
+
+**Limits**
+
+- **People:** VisDrone people are often only 10–30 pixels tall, so the model misses many of
+  them from height. For that reason the **landing guard keeps the stock COCO model**
+  (`DRONE_GUARD_DETECTOR`). Below 5 m, people look close up, and the COCO model also knows
+  horse, dog and cat, which the aerial model doesn't.
+- **The cows in the training data are not your cows:** the WAID cattle are from other
+  countries and other kinds of land. Flight videos saved in `DRONE_RECORD_DIR` are the best
+  extra training data. Label a few hundred frames, add them to the dataset and retrain.
+- **OpenCows2020** (Holstein cows filmed from above) can be added to training, or kept back
+  as an independent test set, once its 2.3 GB download finishes.
+
+**To retrain**
+
+```
+python -m ml.detection.prepare_aerial --downloads D:/lms-ml/downloads --out D:/lms-ml/data/aerial
+python -m ml.detection.train --data D:/lms-ml/data/aerial --epochs 50 --imgsz 640 --batch 8 --name aerial-yolo11n
+python -m ml.detection.export --weights <run>/weights/best.pt --out-name aerial --imgsz 416
+```
 
 ## Safe landing (the bottom plate keeps breaking)
 
