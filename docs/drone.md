@@ -135,8 +135,17 @@ same results through `rover/vision.py`.
 - **The cows in the training data are not your cows:** the WAID cattle are from other
   countries and other kinds of land. Flight videos saved in `DRONE_RECORD_DIR` are the best
   extra training data. Label a few hundred frames, add them to the dataset and retrain.
-- **OpenCows2020** (Holstein cows filmed from above) can be added to training, or kept back
-  as an independent test set, once its 2.3 GB download finishes.
+- **Black-and-white (Holstein / HF) cows fail.** The model was tested on all 3,707
+  OpenCows2020 images, which it never saw in training. It scored only **0.04 cow mAP50**
+  (recall 0.08) at both 416 and 640.
+  - From a drone, it splits one black-and-white cow into many small "sheep".
+  - It misses big close-up cows (2–4 m) altogether.
+
+  The WAID cattle it learned from are mostly small brown cows, which is why it fails here.
+
+  **Fix before relying on it for HF herds:** rebuild the dataset *with* OpenCows (drop
+  `--no-opencows`; whole 50-frame blocks go to validation) and retrain. Also add your own
+  labelled flight frames.
 
 **To retrain**
 
