@@ -1,0 +1,48 @@
+name: Demo site
+
+# Builds the dashboard in demo mode (sample data, disease checker in the browser) and publishes
+# it to the gh-pages branch: https://sidvashisth2005.github.io/LMS-Livestock-Monitoring-System/
+on:
+  push:
+    branches: [main, drone-camera-safe-landing]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Export the disease knowledge base
+        run: python web/scripts/export_demo_kb.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build
+        working-directory: web
+        env:
+          VITE_DEMO: "1"
+        run: |
+          npm ci
+          npx tsc -b
+          npx vite build --base=/LMS-Livestock-Monitoring-System/
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+      - name: Publish to gh-pages
+        working-directory: web/dist
+        run: |
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Demo site from ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

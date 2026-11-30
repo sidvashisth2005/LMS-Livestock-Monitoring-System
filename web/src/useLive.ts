@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { wsUrl } from "./api";
+import { DEMO, wsUrl } from "./api";
 
 export type LiveMessage =
   | ({ type: "vitals" } & Record<string, unknown>)
@@ -24,6 +24,10 @@ export function useLive(onMessage: (m: LiveMessage) => void): "connecting" | "li
     let timer: number | undefined;
     let closed = false;
 
+    if (DEMO) {
+      setState("live");
+      return;
+    }
     const connect = () => {
       setState("connecting");
       ws = new WebSocket(wsUrl("/ws/live"));

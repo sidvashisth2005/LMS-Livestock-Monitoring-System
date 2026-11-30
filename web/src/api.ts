@@ -1,9 +1,13 @@
 import axios from "axios";
+import { demoAdapter, demoStream } from "./demo";
+
+export const DEMO = import.meta.env.VITE_DEMO === "1";
 
 const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 const TOKEN_KEY = "lms_token";
 
 export const api = axios.create({ baseURL: BASE, timeout: 15000 });
+if (DEMO) api.defaults.adapter = demoAdapter;
 
 export function getToken(): string | null {
   try {
@@ -41,6 +45,7 @@ api.interceptors.response.use(
 
 /** URL for things that can't send headers (<img> video stream): token goes in the query. */
 export function authedUrl(path: string): string {
+  if (DEMO) return demoStream(path) ?? path;
   const token = getToken();
   return `${BASE}${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token ?? "")}`;
 }
