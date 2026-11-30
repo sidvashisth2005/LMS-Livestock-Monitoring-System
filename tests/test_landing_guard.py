@@ -18,7 +18,7 @@ from rover.vision import Det
 W, H = 640, 480
 
 
-def sample(t=0.0, armed=True, mode="LAND", landed=IN_AIR, alt=3.0, climb=-0.3, g=1.0, v=11.4):
+def sample(t=0.0, armed=True, mode="LAND", landed=IN_AIR, alt=3.0, climb=-0.3, g=1.0, v=12.0):
     return Sample(t, armed, mode, landed, alt, climb, g, v)
 
 
@@ -153,7 +153,8 @@ def test_weak_battery_while_holding_lands_anyway():
     g = guard_for(sample(alt=3.0), [COW_IN_MIDDLE])
     tick(g)
     assert g.held
-    g.link.snap = Sample(**{**g.link.snap.__dict__, "battery_v": 10.6})
+    # 11.35 V: above ArduPilot's 11.3 V failsafe, but too weak to hover and wait (guard limit 11.4 V)
+    g.link.snap = Sample(**{**g.link.snap.__dict__, "battery_v": 11.35})
     tick(g)
     assert g.link.modes == ["BRAKE", "LAND"]
 
@@ -176,7 +177,7 @@ def test_no_hold_without_permission_too_low_or_on_weak_battery():
     for snap, allow in (
         (sample(alt=3.0), False),  # warn only
         (sample(alt=1.0), True),  # too low: finish the landing
-        (sample(alt=3.0, v=10.6), True),  # weak battery: don't hover and wait
+        (sample(alt=3.0, v=11.35), True),  # weak battery: don't hover and wait
     ):
         g = guard_for(snap, [COW_IN_MIDDLE], allow_hold=allow)
         tick(g)

@@ -87,8 +87,9 @@ picture on your phone to see detections.
 
 ## Limits today
 
-- The drone feed uses `aerial.onnx`, which was trained on drone pictures. It finds cows and
-  sheep well. It is **weak on people seen from high up**, because they are tiny. See
+- The drone feed uses `aerial.onnx`, which was trained on drone pictures. It finds cows
+  (including black-and-white HF cows) and sheep well. It is **weak on people seen from high
+  up**, because they are tiny. See
   [Aerial model](#aerial-model) below.
 - Rover Pi #2 runs about 8 detections per second on a Pi 4. The drone stream is 15 fps, and
   the detector always takes the newest frame, so it stays live (no growing delay).
@@ -101,30 +102,38 @@ picture on your phone to see detections.
 to find **cow, person and sheep** in pictures taken from a drone looking down. Rover Pi #2
 uses it for the drone feed: `DRONE_DETECTOR=yolo:ml/detection/models/aerial.onnx@416`.
 
-**Training data**
+**Training data** (version 2, 30 Nov 2026: OpenCows2020 added)
 
-`python -m ml.detection.prepare_aerial --no-opencows` builds the dataset: 8,267 training and
-1,732 validation images.
+`python -m ml.detection.prepare_aerial` builds the dataset: 11,424 training and 2,282
+validation images.
 
 | Source | What it gives |
 |---|---|
 | [WAID](https://github.com/xiaohuicui/WAID) | Cattle and sheep from drones, plus other animals as "not a cow" examples. The WAID test split is left out |
 | [VisDrone2019-DET](https://github.com/VisDrone/VisDrone-Dataset) | People in drone footage over towns |
+| OpenCows2020 (University of Bristol data repository) | Black-and-white Holstein-Friesian (HF) cows filmed from above: 3,157 train, 550 val. Whole 50-frame video blocks go to val, so near-identical frames don't leak |
 
-Training ran on an RTX 3050 Laptop GPU at 640 px for 45 epochs. Scores stopped improving
-after epoch 42.
+Version 1 (WAID + VisDrone) trained 45 epochs from COCO YOLO11n at 640 px. Version 2
+continued from it with OpenCows added, on the RTX 3050 laptop GPU; it was stopped after
+epoch 24 of 30 (the laptop ran out of memory twice) with the score flat since epoch 20, and
+`best.pt` is epoch 23. Already-built datasets can be extended without the old zips:
+`prepare_aerial --only opencows --out <copy of the old dataset>`; `train --init <old best.pt>`
+continues from a trained model.
 
-**Results** on the 1,732 validation images (mAP50; P = precision, R = recall):
+**Results** (mAP50; P = precision, R = recall). All models scored on the same 2,282 version-2
+validation images; "HF cows" is its 550 OpenCows images alone:
 
-| Model | All | Cow | Sheep | Person |
-|---|---|---|---|---|
-| Stock COCO YOLO11n, 640 | 0.096 | 0.155 | 0.021 | 0.113 |
-| aerial, 640 | 0.778 | 0.964 (P 0.93, R 0.95) | 0.969 (P 0.90, R 0.97) | 0.400 (P 0.70, R 0.31) |
-| **aerial, 416 (Pi export)** | 0.706 | 0.943 (P 0.91, R 0.92) | 0.929 (P 0.82, R 0.93) | 0.247 (P 0.62, R 0.20) |
+| Model | All | Cow | Sheep | Person | HF cows |
+|---|---|---|---|---|---|
+| Stock COCO YOLO11n, 640 (v1 val) | 0.096 | 0.155 | 0.021 | 0.113 | – |
+| v1 (no OpenCows), 416 | 0.679 | 0.878 | 0.918 | 0.241 | **0.047** (R 0.11) |
+| v2, 640 | 0.777 | 0.963 (P 0.93, R 0.95) | 0.968 (P 0.91, R 0.97) | 0.400 (P 0.69, R 0.32) | – |
+| **v2, 416 (Pi export, in use)** | 0.707 | 0.944 (P 0.91, R 0.93) | 0.929 (P 0.85, R 0.92) | 0.250 (P 0.64, R 0.20) | **0.971** (P 0.92, R 0.94) |
 
-The exported 416 model runs about twice as fast as 640 (17 vs 33 ms per image on a laptop
-CPU). At 416 the cow score drops only from 0.964 to 0.943. The ONNX and NCNN exports give the
-same results through `rover/vision.py`.
+Version 2 is better than version 1 on every class; on HF cows it goes from almost nothing to
+0.97. Through `rover/vision.py` (OpenCV DNN, as on the Pi) the 416 ONNX takes about 15 ms per
+frame on the laptop CPU and finds every labelled cow in OpenCows test frames. Version 1 is in
+git history (commit `3fcfab8`). Full numbers: `ml/detection/models/aerial_report.json`.
 
 **Limits**
 
@@ -135,25 +144,23 @@ same results through `rover/vision.py`.
 - **The cows in the training data are not your cows:** the WAID cattle are from other
   countries and other kinds of land. Flight videos saved in `DRONE_RECORD_DIR` are the best
   extra training data. Label a few hundred frames, add them to the dataset and retrain.
-- **Black-and-white (Holstein / HF) cows fail.** The model was tested on all 3,707
-  OpenCows2020 images, which it never saw in training. It scored only **0.04 cow mAP50**
-  (recall 0.08) at both 416 and 640.
-  - From a drone, it splits one black-and-white cow into many small "sheep".
-  - It misses big close-up cows (2–4 m) altogether.
-
-  The WAID cattle it learned from are mostly small brown cows, which is why it fails here.
-
-  **Fix before relying on it for HF herds:** rebuild the dataset *with* OpenCows (drop
-  `--no-opencows`; whole 50-frame blocks go to validation) and retrain. Also add your own
-  labelled flight frames.
+- **Black-and-white (Holstein / HF) cows: fixed in version 2.** Version 1 scored 0.04 on
+  OpenCows2020 (it split one HF cow into many small "sheep" and missed big close-up cows);
+  version 2 scores 0.97 on the held-out OpenCows blocks. Those blocks come from the same
+  videos and farm as its training frames, so a new farm will score lower: your own labelled
+  flight frames are still the best next step.
 
 **To retrain**
 
 ```
-python -m ml.detection.prepare_aerial --downloads D:/lms-ml/downloads --out D:/lms-ml/data/aerial
-python -m ml.detection.train --data D:/lms-ml/data/aerial --epochs 50 --imgsz 640 --batch 8 --name aerial-yolo11n
+python -m ml.detection.prepare_aerial --downloads D:/lms-ml/downloads --out D:/lms-ml/data/aerial_hf
+python -m ml.detection.train --data D:/lms-ml/data/aerial_hf --init D:/lms-ml/runs/aerial-yolo11n/weights/best.pt --epochs 30 --imgsz 640 --batch 8 --name aerial-hf-yolo11n
 python -m ml.detection.export --weights <run>/weights/best.pt --out-name aerial --imgsz 416
 ```
+The first line needs all four zips in `--downloads` (`waid.zip`, `visdrone_train.zip`,
+`visdrone_val.zip`, `opencows2020.zip`); on the laptop only `opencows2020.zip` is kept, and the
+built datasets are in `D:/lms-ml/data/aerial` (v1) and `D:/lms-ml/data/aerial_hf` (v2). On this
+laptop run training alone (no SITL or tests alongside); with little free memory set `workers=0`.
 
 ## Safe landing (the bottom plate keeps breaking)
 
@@ -165,11 +172,30 @@ The Pi with its camera manages about 8 frames a second, roughly 50 times slower.
 **never** controls the motors. It watches, warns, and at most asks the Pixhawk to hold or to
 steer onto a pad. The pilot's RC mode switch always wins.
 
-### 1. Find out why it breaks (no code)
+### 1. Find out why it breaks
 - Look at where the plate cracks. Next to the landing-leg screws means the legs pass every impact
   straight into the PCB.
-- Copy the `.bin` logs from the Pixhawk SD card and open them in Mission Planner → *Review a Log*.
-  At each touchdown look at:
+- Download the `.bin` logs (Mission Planner → *DataFlash Logs → Download DataFlash Log Via
+  Mavlink*), then let the laptop read them all:
+  ```powershell
+  python -m drone.log_report "$env:USERPROFILE\Documents\Mission Planner\logs\HEXAROTOR\1"
+  ```
+  It lists every flight that left the ground and rates each touchdown OK / HARD / BAD with the
+  same rules as the Pi's landing guard, with the battery voltage, the impact (g), the motor
+  output and the autopilot's crash and failsafe messages next to it. Run it after every test day.
+- **What the 49 logs on the Pixhawk showed (Oct 2025 to Nov 2026):** 12 flights, 11 touchdowns:
+  **6 BAD, 1 HARD, 4 OK**. Every BAD one came down at 1.0–4.5 m/s (safe: 0.5) with a 4.7–8.6 g
+  impact, and in every one the battery had sagged to 7.2–9.6 V in the air, with the motors at or
+  near full output. Most flights started on a 10.1–10.5 V battery (a 3S is full at 12.6 V and
+  nearly empty at 10.5 V), with pre-arm checks switched off (`ARMING_SKIPCHK -1`) and GPS turned
+  off (`GPS1_TYPE 0`), so the battery failsafe's RTL failed and it fell back to LAND on a battery
+  that could no longer brake. Vibration in the air was fine (median Z 15–25 m/s²).
+  **Fix:** a charged, healthy battery (charge it, check each cell), pre-arm checks on,
+  `BATT_ARM_VOLT` 12.0 so it won't arm on a flat pack, an earlier battery failsafe (see the SITL
+  check below), and GPS on. All of this is in
+  [`drone/ardupilot/s550_restore_4.7.1.param`](../drone/ardupilot/s550_restore_4.7.1.param),
+  which restores the last setup (from log 49) after the Nov 2026 Pixhawk reset.
+- To look at one log by hand, open it in Mission Planner → *Review a Log*. At each touchdown look at:
 
   | Log field | What it tells you |
   |---|---|
@@ -219,7 +245,7 @@ The guard runs inside the camera stream, on the same frames:
 
 | What | When | What it does |
 |---|---|---|
-| **Landing spot check** | Landing (LAND, RTL, or the LAND item of an AUTO mission), below 5 m | YOLO looks at the middle of the downward picture, about 3 times a second. A cow or person there shows **BLOCKED** on Live view. With `DRONE_ALLOW_HOLD=1` the Pi asks for **BRAKE** (hover in place), waits until the spot has been clear for 3 s, then asks for LAND/AUTO again, so **the landing carries on by itself**. Below 1.5 m, or on a weak battery (< 10.8 V), it lands anyway. After 3 holds in one approach, or a minute of waiting, it shows "pilot, take over" |
+| **Landing spot check** | Landing (LAND, RTL, or the LAND item of an AUTO mission), below 5 m | YOLO looks at the middle of the downward picture, about 3 times a second. A cow or person there shows **BLOCKED** on Live view. With `DRONE_ALLOW_HOLD=1` the Pi asks for **BRAKE** (hover in place), waits until the spot has been clear for 3 s, then asks for LAND/AUTO again, so **the landing carries on by itself**. Below 1.5 m, or on a weak battery (< 11.4 V, just above the 11.3 V battery failsafe), it lands anyway. After 3 holds in one approach, or a minute of waiting, it shows "pilot, take over" |
 | **Landing pad** | Landing | Finds the pad's ArUco markers and sends their direction to ArduPilot about 10–15 times a second (ArduPilot wants at least 2 Hz). It sends `distance = 0`, so ArduPilot uses its own LiDAR. With `PLND_ENABLED=1`, ArduPilot steers onto the pad |
 | **Touchdown record** | Every landing | Descent speed, impact g and battery, rated **OK** (≤ 0.5 m/s and ≤ 2.5 g), **HARD** or **BAD** |
 | **Flight video** | While armed | Saved to `DRONE_RECORD_DIR` as one `.avi` per flight, a clean picture for training the aerial cow model. About 1 GB per 10 min |
@@ -263,6 +289,51 @@ Safety nets that don't depend on the Pi:
 - fence breach → RTL (`FENCE_*`)
 
 ### Test order
+0. **Laptop, automatic SITL check (Windows, no WSL):** [`drone/sitl_check.py`](../drone/sitl_check.py)
+   loads the real param files into ArduPilot's simulated hexacopter and runs the Pi's own code
+   (FlightLink, landing guard, mission) on a second MAVLink port, as on TELEM2. Get the Windows
+   SITL build (`ArduCopter.elf` + the `cyg*.dll` files from
+   firmware.ardupilot.org/Tools/MissionPlanner/sitl/CopterStable, renamed `ArduCopter.exe`) and
+   `copter.parm` (ArduPilot repo, `Tools/autotest/default_params/`) into one folder, then in it:
+   ```powershell
+   python -m drone.sitl_check --write-defaults s550_sitl.parm     # again after changing a .param file
+   .\ArduCopter.exe --model hexa --defaults copter.parm,s550_sitl.parm -I0 --home -35.363261,149.165230,584,353
+   # second window, in the repo (about 8 minutes):
+   python -m drone.sitl_check arm_refused_low_battery soft_land guard_hold_and_resume mission_hover
+   # the battery check drains a whole 3.3 Ah pack: start SITL with --speedup 8 for it
+   python -m drone.sitl_check battery_failsafe_lands --pack-ah 3.3
+   ```
+   Don't pass `-w`: SITL re-runs its own command line on every reboot and would wipe the
+   parameters (delete `eeprom.bin` for a fresh start instead). This build exits when the test
+   disconnects, so start it again for each run. Each check after the first reboots SITL, which
+   gives it a fresh pack, as you would swap batteries in the field. `--set NAME=VALUE` tries
+   another value in SITL only. To watch a run live, connect Mission Planner over TCP to
+   127.0.0.1:5763; to replay one in 3D, drop SITL's `logs/*.BIN` on plot.ardupilot.org.
+
+   | Check | Passes when | 30 Nov 2026 |
+   |---|---|---|
+   | `arm_refused_low_battery` | a 10.3 V pack is refused | refused: "Battery 1 below minimum arming voltage" |
+   | `soft_land` | LAND from 10 m touches down at ≤ 0.5 m/s, rated OK by the Pi | 0.31 m/s, 1.3 g, OK |
+   | `guard_hold_and_resume` | a cow on the spot below 5 m → BRAKE, held while it stays; clear 3 s → LAND, soft touchdown | BRAKE at 5.0 m, held 8 s, LAND 3 s after clear, 0.30 m/s OK |
+   | `mission_hover` | the Pi uploads `hover:alt=8,time=10`; arm in Loiter, AUTO: takes off, hovers, lands itself | 0.30 m/s, OK |
+   | `battery_failsafe_lands` | a whole pack drains in a hover: LAND starts before it sinks, and it touches down at ≤ 0.5 m/s | LAND at 11.27 V from 8.2 m, touchdown 0.33 m/s |
+
+   **What SITL taught us**, and changed in both `.param` files:
+   - This hexacopter on 3S starts losing height at about **11.0 V under load** (SITL reports
+     "Potential Thrust Loss"). With the old `BATT_LOW_VOLT 10.5` and a 10 s timer it was already
+     sinking when the failsafe fired and hit the ground at 1.3–1.6 m/s, like the logged crashes.
+     A pack that suddenly reads ~10.3 V under load fell at 4.4 m/s. Motor voltage compensation
+     (`MOT_BAT_VOLT_MAX/MIN`) did not change this in SITL.
+   - Now: `BATT_LOW_VOLT 11.3` → LAND, `BATT_CRT_VOLT 11.0`, `BATT_LOW_TIMER 5`,
+     `BATT_ARM_VOLT 12.0` (it sags ~0.7 V on take-off), and `LAND_ALT_LOW_M 3` (slow 0.3 m/s only
+     for the last 3 m: from 8 m the old 10 m setting took ~27 s and the pack sagged to thrust loss
+     just before touchdown, 0.53 m/s; now ~13 s and 0.33 m/s). The landing guard no longer holds
+     below 11.4 V, so it never fights the failsafe.
+   - SITL's battery is harsher than the real one (the logs show the real drone still flying at
+     ~10.3 V under load), so these values err on the safe side: expect shorter flights. Once the
+     current sensor reads again, `BATT_FS_VOLTSRC 1` (sag-compensated) can buy some of it back.
+   - Landing by pulling the throttle stick down arrives at `PILOT_SPD_DN` (1 m/s), which rates
+     HARD: land with the LAND switch.
 1. **Laptop with SITL (WSL):** `sim_vehicle.py -v ArduCopter -f hexa --out=udp:<laptop-ip>:14550`, then
    ```powershell
    python -m drone.camera_stream --camera webcam --mavlink udpin:0.0.0.0:14550 --mission hover:alt=10,time=20

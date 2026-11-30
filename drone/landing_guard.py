@@ -39,7 +39,9 @@ class GuardConfig:
     min_conf: float = 0.4
     zone_hz: float = 3.0  # detector runs at most this often (the pad keeps its own, faster rate)
     hold_min_alt_m: float = 1.5  # lower than this, finishing the landing is safer than stopping
-    hold_min_battery_v: float = 10.8  # 3S: below this, land anyway instead of waiting
+    # 3S: below this, land anyway instead of waiting. Above BATT_LOW_VOLT (11.3), so the guard never
+    # holds the drone up against ArduPilot's own battery failsafe LAND.
+    hold_min_battery_v: float = 11.4
     resume_after_s: float = 3.0  # spot clear this long -> carry on landing
     max_holds: int = 3  # per approach
     alert_after_s: float = 60.0  # still blocked after this long -> "needs pilot"
@@ -52,6 +54,17 @@ class GuardConfig:
     ok_g: float = 2.5
     hard_descent: float = 1.5
     hard_g: float = 4.0
+
+
+def rate_touchdown(descent: float | None, peak_g: float | None, c: GuardConfig) -> str:
+    """OK / HARD / BAD from the descent speed (m/s) and the impact (g). Also used by drone/log_report.py."""
+    if descent is None and peak_g is None:
+        return "UNKNOWN"
+    if (descent or 0) > c.hard_descent or (peak_g or 0) > c.hard_g:
+        return "BAD"
+    if (descent or 0) > c.ok_descent or (peak_g or 0) > c.ok_g:
+        return "HARD"
+    return "OK"
 
 
 def _flying(s: Sample) -> bool:
@@ -94,21 +107,12 @@ class TouchdownMonitor:
         volts = [s.battery_v for s in around if s.battery_v is not None]
         descent = round(max(0.0, max(downs)), 2) if downs else None
         peak = round(max(gs), 2) if gs else None
-        c = self.cfg
-        if descent is None and peak is None:
-            verdict = "UNKNOWN"
-        elif (descent or 0) > c.hard_descent or (peak or 0) > c.hard_g:
-            verdict = "BAD"
-        elif (descent or 0) > c.ok_descent or (peak or 0) > c.ok_g:
-            verdict = "HARD"
-        else:
-            verdict = "OK"
         return {
             "ts": round(t0, 1),
             "descent_ms": descent,
             "peak_g": peak,
             "battery_v": round(min(volts), 2) if volts else None,
-            "verdict": verdict,
+            "verdict": rate_touchdown(descent, peak, self.cfg),
         }
 
 

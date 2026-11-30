@@ -16,37 +16,50 @@ SERIAL4_PROTOCOL,9
 SERIAL4_BAUD,115
 # 20 = Benewake serial (TFmini / TFmini-S / TF-Luna in serial mode)
 RNGFND1_TYPE,20
+# The RNGFND1_* lines below appear only after RNGFND1_TYPE is written and the Pixhawk rebooted:
+# load this file, Write, reboot, then load it again so they are set.
 # 25 = pointing down
 RNGFND1_ORIENT,25
-# Copter 4.5 and older (centimetres). On 4.6+ these are RNGFND1_MIN / RNGFND1_MAX in METRES
-# (0.2 / 7.0) and RNGFND1_GNDCLR in metres.
-RNGFND1_MIN_CM,20
-RNGFND1_MAX_CM,700
+# Copter 4.6+ (this Pixhawk runs 4.7.1): metres. Copter 4.5 and older: RNGFND1_MIN_CM 20,
+# RNGFND1_MAX_CM 700, RNGFND1_GNDCLEAR 10 (centimetres).
+RNGFND1_MIN,0.2
+RNGFND1_MAX,7.0
 # MEASURE THIS: distance from the LiDAR lens to the ground with the drone standing on its legs
-RNGFND1_GNDCLEAR,10
+RNGFND1_GNDCLR,0.10
 
 # ---------------- Landing ----------------
-# Final descent speed, cm/s (30 is the minimum allowed = gentlest)
-LAND_SPEED,30
-# Below this height (cm) LAND switches to the slow LAND_SPEED. With the LiDAR it knows the real height.
-LAND_ALT_LOW,1000
-# Faster descent above LAND_ALT_LOW: 0 = use WPNAV_SPEED_DN (cm/s)
-LAND_SPEED_HIGH,0
-WPNAV_SPEED_DN,100
-# Max descent the pilot can command in Loiter/AltHold (cm/s): the stick can't slam it down
-PILOT_SPEED_DN,100
+# Names and units are for Copter 4.7 (m, m/s). Copter 4.5/4.6 names in cm: LAND_SPEED 30,
+# LAND_ALT_LOW 1000, LAND_SPEED_HIGH 0, WPNAV_SPEED_DN 100, PILOT_SPEED_DN 100, RTL_ALT 1500,
+# RTL_ALT_FINAL 0.
+# Final descent speed, m/s (0.3 is the minimum allowed = gentlest)
+LAND_SPD_MS,0.3
+# Below this height (m) LAND switches to the slow LAND_SPD_MS. With the LiDAR it knows the real height.
+# 3 m, not the default 10: from 8 m at 0.3 m/s the descent took ~27 s, and on a battery-failsafe
+# landing the pack sagged to ~11.0 V (thrust loss) before touchdown (0.53 m/s in SITL). Down to 3 m
+# at WP_SPD_DN (1 m/s) then 0.3 m/s: ~13 s, touchdown 0.29 m/s.
+LAND_ALT_LOW_M,3
+# Faster descent above LAND_ALT_LOW_M: 0 = use WP_SPD_DN (m/s)
+LAND_SPD_HIGH_MS,0
+WP_SPD_DN,1.0
+# Max descent the pilot can command in Loiter/AltHold (m/s): the stick can't slam it down
+PILOT_SPD_DN,1.0
 # Pilot may nudge position during LAND
 LAND_REPOSITION,1
-# RTL: climb to 15 m, come home, then land (RTL_ALT_FINAL 0 = land)
-RTL_ALT,1500
-RTL_ALT_FINAL,0
+# RTL: climb to 15 m, come home, then land (RTL_ALT_FINAL_M 0 = land)
+RTL_ALT_M,15
+RTL_ALT_FINAL_M,0
 
 # ---------------- Battery failsafe (3S LiPo via power module) ----------------
-# Land BEFORE the battery sags: a sagging battery at touchdown = motors can't brake = hard landing
+# Land BEFORE the battery sags: a sagging battery at touchdown = motors can't brake = hard landing.
+# Voltages are under load (the current sensor doesn't read, so no sag compensation). In SITL this
+# hexacopter starts losing height at about 11.0 V under load; with LOW 10.5 it was already sinking
+# when the failsafe fired. 11.3 / 11.0 / 5 s landed it from 8 m at 0.56 m/s (drone/sitl_check.py).
 BATT_MONITOR,4
-BATT_LOW_VOLT,10.5
-BATT_CRT_VOLT,10.2
-BATT_LOW_TIMER,10
+BATT_LOW_VOLT,11.3
+BATT_CRT_VOLT,11.0
+BATT_LOW_TIMER,5
+# don't arm below ~70 % (a 3S sags ~0.7 V at take-off and would hit the failsafe at once)
+BATT_ARM_VOLT,12.0
 # 1 = Land, 2 = RTL
 BATT_FS_LOW_ACT,1
 BATT_FS_CRT_ACT,1
@@ -89,3 +102,9 @@ FENCE_ACTION,1
 # the throttle a little: take-off starts. Flip back to Loiter at any moment to take over.
 # Lose the RC link -> RTL (lands at home)
 FS_THR_ENABLE,1
+
+# ---------------- Pre-arm checks ----------------
+# The logs up to Nov 2026 show arming checks switched off (ARMING_SKIPCHK -1 on 4.7, ARMING_CHECK 0
+# on 4.6): it armed and flew on a nearly flat battery with no GPS. 0 = skip nothing, run every check.
+# Copter 4.6 and older: ARMING_CHECK,1
+ARMING_SKIPCHK,0
