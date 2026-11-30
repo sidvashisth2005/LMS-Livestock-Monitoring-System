@@ -120,7 +120,8 @@ def score(model: YOLO, data: Path, imgsz: int, classes=None) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=str(Path.home() / "lms-data" / "cows"))
-    ap.add_argument("--model", default="yolo11n.pt")
+    ap.add_argument("--model", default="yolo11n.pt", help="stock COCO model: the baseline, and the default start")
+    ap.add_argument("--init", help="start training from these weights instead (e.g. an earlier run's best.pt)")
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--imgsz", type=int, default=512)
     ap.add_argument("--batch", type=int, default=8)
@@ -148,7 +149,7 @@ def main():
         path.write_text(json.dumps({**old, "baseline": report["baseline"]}, indent=2))
         return
 
-    model = YOLO(args.model)
+    model = YOLO(args.init or args.model)
     guard = ThermalGuard(run_dir.parent / f"{args.name}-thermal.csv", args.hot, args.cool, args.rest, 20)
     model.add_callback("on_train_batch_end", guard)
     t0 = time.time()

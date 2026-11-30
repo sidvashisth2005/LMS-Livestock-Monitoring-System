@@ -1,70 +1,79 @@
 {
-  "data": "D:/lms-ml/data/aerial/data.yaml",
-  "epochs_trained": 45,
-  "note": "run stopped at epoch 46/50 (GPU fault after sleep); mAP50 had plateaued at 0.775-0.776 since epoch 42",
-  "baseline": {
-    "mAP50": 0.0964,
-    "mAP50_95": 0.0414,
-    "precision": 0.1459,
-    "recall": 0.2687,
+  "weights": "D:\\lms-ml\\runs\\aerial-hf-yolo11n\\weights\\best.pt",
+  "note": "stopped after epoch 24 of 30 (out-of-memory kills); best = epoch 23",
+  "new_all_640": {
+    "mAP50": 0.777,
+    "mAP50_95": 0.4584,
+    "cow": {
+      "mAP50": 0.963,
+      "precision": 0.9269,
+      "recall": 0.9453
+    },
     "person": {
-      "mAP50": 0.1128,
-      "precision": 0.0335,
-      "recall": 0.3228
+      "mAP50": 0.4,
+      "precision": 0.6907,
+      "recall": 0.3218
     },
     "sheep": {
-      "mAP50": 0.0212,
-      "precision": 0.1175,
-      "recall": 0.1145
-    },
-    "cow": {
-      "mAP50": 0.1552,
-      "precision": 0.2868,
-      "recall": 0.3689
+      "mAP50": 0.968,
+      "precision": 0.9063,
+      "recall": 0.9664
     }
   },
-  "fine_tuned_416": {
-    "mAP50": 0.7062,
-    "mAP50_95": 0.3951,
-    "precision": 0.7819,
-    "recall": 0.6841,
-    "ms_per_image_cpu": 17.1,
+  "new_all_416": {
+    "mAP50": 0.7073,
+    "mAP50_95": 0.3958,
     "cow": {
-      "mAP50": 0.9428,
-      "precision": 0.9078,
-      "recall": 0.9236
+      "mAP50": 0.9435,
+      "precision": 0.9057,
+      "recall": 0.926
     },
     "person": {
-      "mAP50": 0.2465,
-      "precision": 0.6193,
-      "recall": 0.1988
+      "mAP50": 0.2496,
+      "precision": 0.6364,
+      "recall": 0.1955
     },
     "sheep": {
-      "mAP50": 0.9293,
-      "precision": 0.8185,
-      "recall": 0.9301
+      "mAP50": 0.9288,
+      "precision": 0.8459,
+      "recall": 0.9249
     }
   },
-  "fine_tuned_640": {
-    "mAP50": 0.7778,
-    "mAP50_95": 0.457,
-    "precision": 0.8428,
-    "recall": 0.7426,
-    "ms_per_image_cpu": 32.8,
+  "old_all_416": {
+    "mAP50": 0.6791,
+    "mAP50_95": 0.3771,
     "cow": {
-      "mAP50": 0.9644,
-      "precision": 0.9295,
-      "recall": 0.9461
+      "mAP50": 0.878,
+      "precision": 0.9047,
+      "recall": 0.8532
     },
     "person": {
-      "mAP50": 0.4002,
-      "precision": 0.6965,
-      "recall": 0.3145
+      "mAP50": 0.241,
+      "precision": 0.6419,
+      "recall": 0.1845
     },
     "sheep": {
-      "mAP50": 0.9688,
-      "precision": 0.9023,
-      "recall": 0.9673
+      "mAP50": 0.9184,
+      "precision": 0.7975,
+      "recall": 0.9255
+    }
+  },
+  "hf_cows_old_416": {
+    "mAP50": 0.0472,
+    "mAP50_95": 0.0081,
+    "cow": {
+      "mAP50": 0.0472,
+      "precision": 0.1794,
+      "recall": 0.1069
+    }
+  },
+  "hf_cows_new_416": {
+    "mAP50": 0.9713,
+    "mAP50_95": 0.6716,
+    "cow": {
+      "mAP50": 0.9713,
+      "precision": 0.9199,
+      "recall": 0.9429
     }
   }
 }

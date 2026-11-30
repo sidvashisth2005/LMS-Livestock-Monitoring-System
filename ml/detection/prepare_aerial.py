@@ -171,33 +171,54 @@ def main():
     ap.add_argument("--max-neg", type=int, default=500, help="WAID other-animal images in train")
     ap.add_argument("--visdrone-train", type=int, default=2500)
     ap.add_argument("--visdrone-val", type=int, default=300)
-    ap.add_argument("--no-opencows", dest="opencows", action="store_false",
-                    help="leave OpenCows2020 out (e.g. to keep it as an independent test set)")
+    ap.add_argument(
+        "--no-opencows",
+        dest="opencows",
+        action="store_false",
+        help="leave OpenCows2020 out (e.g. to keep it as an independent test set)",
+    )
+    ap.add_argument(
+        "--only",
+        choices=["opencows", "waid", "visdrone"],
+        action="append",
+        help="add just these sources to --out (repeatable); counts merge into the existing "
+        "manifest.json, so an already-built dataset can be extended without its zips",
+    )
     args = ap.parse_args()
     dl, out = Path(args.downloads), Path(args.out)
+    want = set(args.only or ["opencows", "waid", "visdrone"])
+    if not args.opencows:
+        want.discard("opencows")
     rng = random.Random(0)
     w = Writer(out, args.max_side)
 
-    cows = dl / "opencows2020.zip"
-    if args.opencows and cows.exists() and zipfile.is_zipfile(cows):
+    if "opencows" in want:
+        cows = dl / "opencows2020.zip"
+        if not zipfile.is_zipfile(cows):
+            raise SystemExit(f"{cows} missing or not a zip (use --no-opencows to leave it out)")
         with zipfile.ZipFile(cows) as z:
             opencows(z, w, 0.15, rng)
         print("opencows done", flush=True)
     else:
-        print("opencows skipped (not downloaded, or --no-opencows)", flush=True)
-    with zipfile.ZipFile(dl / "waid.zip") as z:
-        waid(z, w, rng, args.max_sheep, args.max_neg)
-    print("waid done", flush=True)
-    with zipfile.ZipFile(dl / "visdrone_train.zip") as z:
-        visdrone(z, w, "train", args.visdrone_train, rng)
-    with zipfile.ZipFile(dl / "visdrone_val.zip") as z:
-        visdrone(z, w, "val", args.visdrone_val, rng)
-    print("visdrone done", flush=True)
+        print("opencows skipped", flush=True)
+    if "waid" in want:
+        with zipfile.ZipFile(dl / "waid.zip") as z:
+            waid(z, w, rng, args.max_sheep, args.max_neg)
+        print("waid done", flush=True)
+    if "visdrone" in want:
+        with zipfile.ZipFile(dl / "visdrone_train.zip") as z:
+            visdrone(z, w, "train", args.visdrone_train, rng)
+        with zipfile.ZipFile(dl / "visdrone_val.zip") as z:
+            visdrone(z, w, "val", args.visdrone_val, rng)
+        print("visdrone done", flush=True)
 
     names = "\n".join(f"  {i}: {n}" for n, i in CLASSES.items())
     (out / "data.yaml").write_text(f"path: {out.as_posix()}\ntrain: images/train\nval: images/val\nnames:\n{names}\n")
     inv = {v: k for k, v in CLASSES.items()}
-    summary = {}
+    old = out / "manifest.json"
+    summary = json.loads(old.read_text())["sources"] if args.only and old.exists() else {}
+    for src in {k[0] for k in w.counts}:
+        summary.pop(src, None)  # a re-added source replaces its old counts
     for key, n in sorted(w.counts.items(), key=str):
         if len(key) == 2:
             summary.setdefault(key[0], {})[f"{key[1]}_images"] = n
