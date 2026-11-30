@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Leaf, LogIn } from "lucide-react";
 import { useAuth } from "../auth";
-import { errorText } from "../api";
+import { DEMO, errorText } from "../api";
 
 export default function Login() {
   const { login } = useAuth();
@@ -58,6 +58,11 @@ export default function Login() {
           autoComplete="current-password"
           autoFocus
         />
+        {DEMO && (
+          <p className="mb-4 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">
+            Demo login for evaluators — Username: admin · Password: admin123
+          </p>
+        )}
         {error && <p className="mb-4 text-sm text-red-700">{error}</p>}
         <button type="submit" disabled={busy || !password} className="btn-primary w-full justify-center disabled:opacity-60">
           <LogIn className="h-4 w-4" />
