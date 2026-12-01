@@ -12,6 +12,7 @@
 # LAND_SPD_MS,0.3   <- was 0.5: gentlest final descent
 # PILOT_SPD_DN,1.0   <- was 0 (= PILOT_SPD_UP 2.5 m/s): the stick cannot slam it down
 # WP_SPD_DN,1.0   <- was 1.5
+# SERIAL2_BAUD,115 + BRD_SER2_RTSCTS,0   <- was 57 / auto: the Pi on TELEM2 talks at 115200 over three wires
 # BATT_CAPACITY,8000   <- was 3300: the pack is a 3S 8000 mAh
 # SERIAL3_PROTOCOL,-1   <- was 5: the GPS is plugged into SERIAL 4/5 (the GPS port gave it no power); GPS 1 uses the first GPS-protocol port, so SERIAL3 must not be one
 # BATT2_MONITOR,0   <- was 4: the Pixhawk 2.4.8 has one power-module port, so a second monitor only shows a fake "Bat2"
@@ -216,7 +217,7 @@ BRD_SAFETY_MASK,16320
 BRD_SBUS_OUT,0
 BRD_SD_SLOWDOWN,0
 BRD_SER1_RTSCTS,2
-BRD_SER2_RTSCTS,2
+BRD_SER2_RTSCTS,0
 BRD_SERIAL_NUM,0
 BRD_TYPE,2
 BRD_VBUS_MIN,4.3
@@ -849,7 +850,7 @@ SERIAL0_PROTOCOL,2
 SERIAL1_BAUD,57
 SERIAL1_OPTIONS,0
 SERIAL1_PROTOCOL,2
-SERIAL2_BAUD,57
+SERIAL2_BAUD,115
 SERIAL2_OPTIONS,0
 SERIAL2_PROTOCOL,2
 SERIAL3_BAUD,230

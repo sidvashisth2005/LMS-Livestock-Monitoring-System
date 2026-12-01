@@ -95,6 +95,7 @@ class LogAnalyser:
         self._vibe: list[tuple[float, float, float]] = []
         self._last_ctun_t: float | None = None
         self.crt_scale = 1.0  # CTUN.CRt -> m/s
+        self.volt_scale = 1.0  # --volt-scale: logs flown before the 1 Dec 2026 voltage calibration read low
 
     @property
     def flight(self) -> Flight | None:
@@ -123,7 +124,7 @@ class LogAnalyser:
             if self.flight is not None:
                 self.flight.modes.append(self.mode)
         elif kind == "BAT" and d.get("Inst", 0) == 0:
-            self.volt = d.get("Volt")
+            self.volt = d.get("Volt") * self.volt_scale if d.get("Volt") else d.get("Volt")
             f = self.flight
             if f is not None and self.volt and (f.volt_min_air is None or self.volt < f.volt_min_air):
                 if f.max_alt > 0.5:  # only count voltage once it has actually lifted off
@@ -188,10 +189,11 @@ class LogAnalyser:
         self._pending = keep
 
 
-def read_bin(path: Path, cfg: GuardConfig | None = None) -> LogAnalyser:
+def read_bin(path: Path, cfg: GuardConfig | None = None, volt_scale: float = 1.0) -> LogAnalyser:
     from pymavlink import mavutil
 
     a = LogAnalyser(cfg)
+    a.volt_scale = volt_scale
     m = mavutil.mavlink_connection(str(path), dialect="ardupilotmega")
     fmt_names, mults, crt_mult_id = {}, {}, None
     while (r := m.recv_match(type=TYPES)) is not None:
@@ -281,13 +283,18 @@ def main(argv=None):
     ap.add_argument("path", help="a .bin log or a folder of them")
     ap.add_argument("--json", help="also write every report to this file")
     ap.add_argument("--all", action="store_true", help="also list logs where it never left the ground")
+    ap.add_argument(
+        "--volt-scale", type=float, default=1.0,
+        help="multiply logged battery voltage: 1.066 for logs flown before the 1 Dec 2026 calibration "
+        "(BATT_VOLT_MULT 10.101 -> 10.769; the Pixhawk read 10.61 V on an 11.32 V pack)",
+    )  # fmt: skip
     args = ap.parse_args(argv)
     p = Path(args.path)
     files = sorted(p.glob("*.bin"), key=lambda f: f.stat().st_mtime) if p.is_dir() else [p]
     reports = []
     for f in files:
         try:
-            rep = summarise(f, read_bin(f))
+            rep = summarise(f, read_bin(f, volt_scale=args.volt_scale))
         except Exception as e:  # noqa: BLE001 - one damaged log must not stop the rest
             print(f"== {f.name}: unreadable ({e})", file=sys.stderr)
             continue

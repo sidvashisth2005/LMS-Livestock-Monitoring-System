@@ -208,7 +208,7 @@ def main():
         default=os.environ.get("DRONE_MAVLINK"),
         help="Pixhawk link: /dev/serial0 (TELEM2) | udpin:0.0.0.0:14550 (SITL); empty = no guard",
     )
-    ap.add_argument("--baud", type=int, default=int(os.environ.get("DRONE_MAVLINK_BAUD", 921600)))
+    ap.add_argument("--baud", type=int, default=int(os.environ.get("DRONE_MAVLINK_BAUD", 115200)))
     ap.add_argument(
         "--guard-detector",
         default=os.environ.get("DRONE_GUARD_DETECTOR", ""),

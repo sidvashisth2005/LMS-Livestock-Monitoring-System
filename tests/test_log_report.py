@@ -91,3 +91,12 @@ def test_bench_arming_is_not_a_flight():
     a.add(3, "ARM", {"ArmState": 0})
     a.flush()
     assert summarise(_P(), a)["flights"] == []
+
+
+def test_volt_scale_corrects_old_logs():
+    from drone.log_report import LogAnalyser
+
+    a = LogAnalyser()
+    a.volt_scale = 1.066
+    a.add(0.0, "BAT", {"Inst": 0, "Volt": 10.0})
+    assert abs(a.volt - 10.66) < 1e-9

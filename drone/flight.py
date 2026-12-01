@@ -6,7 +6,7 @@ clear) and landing-pad angles (LANDING_TARGET) for ArduPilot's precision landing
 and never touches the motors: ArduPilot balances all six, and the pilot's RC mode switch always
 overrides anything the Pi asks for.
 
-    FlightLink("/dev/serial0", 921600)        on the drone (Pixhawk TELEM2)
+    FlightLink("/dev/serial0", 115200)        on the drone (Pixhawk TELEM2)
     FlightLink("udpin:0.0.0.0:14550")         ArduPilot SITL on the laptop
 """
 
@@ -41,7 +41,7 @@ class Sample:
 class FlightLink:
     STALE_S = 3.0
 
-    def __init__(self, device: str, baud: int = 921600):
+    def __init__(self, device: str, baud: int = 115200):
         from pymavlink import mavutil  # only needed on the drone / with SITL
 
         self._mavutil = mavutil

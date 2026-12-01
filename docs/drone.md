@@ -183,6 +183,9 @@ steer onto a pad. The pilot's RC mode switch always wins.
   It lists every flight that left the ground and rates each touchdown OK / HARD / BAD with the
   same rules as the Pi's landing guard, with the battery voltage, the impact (g), the motor
   output and the autopilot's crash and failsafe messages next to it. Run it after every test day.
+  For logs flown **before 1 Dec 2026** add `--volt-scale 1.066`: until then the Pixhawk read the
+  battery ~0.7 V low (10.61 V on a pack a multimeter put at 11.32 V; `BATT_VOLT_MULT` 10.101 →
+  10.769).
 - **What the 49 logs on the Pixhawk showed (Oct 2025 to Nov 2026):** 12 flights, 11 touchdowns:
   **6 BAD, 1 HARD, 4 OK**. Every BAD one came down at 1.0–4.5 m/s (safe: 0.5) with a 4.7–8.6 g
   impact, and in every one the battery had sagged to 7.2–9.6 V in the air, with the motors at or
@@ -190,6 +193,9 @@ steer onto a pad. The pilot's RC mode switch always wins.
   nearly empty at 10.5 V), with pre-arm checks switched off (`ARMING_SKIPCHK -1`) and GPS turned
   off (`GPS1_TYPE 0`), so the battery failsafe's RTL failed and it fell back to LAND on a battery
   that could no longer brake. Vibration in the air was fine (median Z 15–25 m/s²).
+  Those voltages were read ~6.6 % low (see `--volt-scale` above): the real in-air lows were about
+  7.7–10.2 V and the starts about 10.8–11.2 V. Still a tired pack under load, but less flat than
+  the raw numbers say.
   **Fix:** a charged, healthy battery (charge it, check each cell), pre-arm checks on,
   `BATT_ARM_VOLT` 12.0 so it won't arm on a flat pack, an earlier battery failsafe (see the SITL
   check below), and GPS on. All of this is in
@@ -222,15 +228,17 @@ steer onto a pad. The pilot's RC mode switch always wins.
 - Keep at least 3 cm between the battery and the ground when the legs flex. Fit soft TPU or foam feet.
 
 ### 3. Let ArduPilot land it softly
-- Fit a downward **LiDAR** (Benewake **TF-Luna** or **TFmini-S**) to the Pixhawk **SERIAL 4/5**
-  port, not to the Pi. Don't use a Sharp IR sensor: sunlight blinds it outdoors.
+- Fit a downward **LiDAR** (Benewake **TF-Luna**) to the Pixhawk's **I2C** port, not to the Pi,
+  through an I2C splitter so the compass stays connected. Put the TF-Luna in I2C mode (its pin 5 to
+  GND); wires 5V, GND, SDA, SCL. SERIAL 4/5 is taken by the GPS on this Pixhawk. Don't use a Sharp IR
+  sensor: sunlight blinds it outdoors.
 - Load [`drone/ardupilot/s550_landing.param`](../drone/ardupilot/s550_landing.param) in Mission
   Planner (*Full Parameter List → Load from file → Write*), then reboot. It sets up:
   - the LiDAR
   - the final descent speed: **0.3 m/s** below 10 m
   - a maximum stick descent of 1 m/s
   - a battery failsafe that **lands before the battery sags**
-  - the TELEM2 link to the Pi
+  - the TELEM2 link to the Pi at **115200** (`DRONE_MAVLINK_BAUD=115200` on the Pi must match)
 
   Read the comments in the file: some names differ between ArduPilot versions.
 - Check the LiDAR in Mission Planner: the *Status* tab should show `rangefinder1` changing as you
@@ -309,8 +317,8 @@ Safety nets that don't depend on the Pi:
    .\ArduCopter.exe --model hexa --defaults copter.parm,s550_sitl.parm -I0 --home -35.363261,149.165230,584,353
    # second window, in the repo (about 8 minutes):
    python -m drone.sitl_check arm_refused_low_battery soft_land guard_hold_and_resume mission_hover
-   # the battery check drains a whole 3.3 Ah pack: start SITL with --speedup 8 for it
-   python -m drone.sitl_check battery_failsafe_lands --pack-ah 3.3
+   # the battery check drains the whole 8 Ah pack: start SITL with --speedup 8 for it
+   python -m drone.sitl_check battery_failsafe_lands --pack-ah 8
    ```
    Don't pass `-w`: SITL re-runs its own command line on every reboot and would wipe the
    parameters (delete `eeprom.bin` for a fresh start instead). This build exits when the test
@@ -319,13 +327,16 @@ Safety nets that don't depend on the Pi:
    another value in SITL only. To watch a run live, connect Mission Planner over TCP to
    127.0.0.1:5763; to replay one in 3D, drop SITL's `logs/*.BIN` on plot.ardupilot.org.
 
-   | Check | Passes when | 30 Nov 2026 |
+   | Check | Passes when | 1 Dec 2026 (8 Ah pack, TELEM2 115200, LiDAR on I2C) |
    |---|---|---|
    | `arm_refused_low_battery` | a 10.3 V pack is refused | refused: "Battery 1 below minimum arming voltage" |
-   | `soft_land` | LAND from 10 m touches down at ≤ 0.5 m/s, rated OK by the Pi | 0.31 m/s, 1.3 g, OK |
-   | `guard_hold_and_resume` | a cow on the spot below 5 m → BRAKE, held while it stays; clear 3 s → LAND, soft touchdown | BRAKE at 5.0 m, held 8 s, LAND 3 s after clear, 0.30 m/s OK |
-   | `mission_hover` | the Pi uploads `hover:alt=8,time=10`; arm in Loiter, AUTO: takes off, hovers, lands itself | 0.30 m/s, OK |
-   | `battery_failsafe_lands` | a whole pack drains in a hover: LAND starts before it sinks, and it touches down at ≤ 0.5 m/s | LAND at 11.27 V from 8.2 m, touchdown 0.33 m/s |
+   | `soft_land` | LAND from 10 m touches down at ≤ 0.5 m/s, rated OK by the Pi | 0.30 m/s, 1.3 g, OK |
+   | `guard_hold_and_resume` | a cow on the spot below 5 m → BRAKE, held while it stays; clear 3 s → LAND, soft touchdown | BRAKE at 4.9 m, held 8 s, LAND 3 s after clear, 0.30 m/s OK |
+   | `mission_hover` | the Pi uploads `hover:alt=8,time=10`; arm in Loiter, AUTO: takes off, hovers, lands itself | 0.31 m/s, OK |
+   | `battery_failsafe_lands` | a whole pack drains in a hover: LAND starts before it sinks, and it touches down at ≤ 0.5 m/s | LAND at 11.29 V from 9.0 m, touchdown 0.32 m/s |
+
+   SITL's battery model sags much faster than a real pack (the failsafe fired after ~2.9 of the 8 Ah),
+   so it says nothing about real flight time. Read that from the first real hover's log.
 
    **What SITL taught us**, and changed in both `.param` files:
    - This hexacopter on 3S starts losing height at about **11.0 V under load** (SITL reports

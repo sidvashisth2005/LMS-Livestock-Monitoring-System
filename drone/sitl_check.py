@@ -52,9 +52,9 @@ FROM_FILES = (
 )  # fmt: skip
 SITL_ONLY = {
     "SIM_BATT_VOLTAGE": 12.6,  # a charged 3S
-    "SIM_BATT_CAP_AH": 3.3,
-    "BATT_CAPACITY": 3300,
-    "RNGFND1_TYPE": 100,  # SITL's simulated LiDAR stands in for the Benewake on SERIAL4
+    "SIM_BATT_CAP_AH": 8.0,  # the real pack: 3S 8000 mAh
+    "BATT_CAPACITY": 8000,
+    "RNGFND1_TYPE": 100,  # SITL's simulated LiDAR stands in for the TF-Luna on I2C
     "RC_OVERRIDE_TIME": -1,  # the test's throttle "stick" never times out (it is released explicitly)
 }
 
@@ -336,7 +336,7 @@ def battery_failsafe_lands(g: Gcs, pi: Pi) -> tuple[bool, str]:
     took, at_v, at_alt = time.time() - t0, g.volt, g.alt
     landed = wait_landed(g, pi, 180) if switched else False
     g.rc_throttle(0)
-    g.set_param("SIM_BATT_CAP_AH", 3.3)
+    g.set_param("SIM_BATT_CAP_AH", 8.0)
     # SITL's own "SIM Hit ground at X m/s" is the truth here: at --speedup 8 the Pi's touchdown
     # windows (wall-clock seconds) cover 8x more flight and blend in the faster descent above
     # LAND_ALT_LOW_M, so its rating is only meaningful at speedup 1.
