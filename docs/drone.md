@@ -195,6 +195,15 @@ steer onto a pad. The pilot's RC mode switch always wins.
   check below), and GPS on. All of this is in
   [`drone/ardupilot/s550_restore_4.7.1.param`](../drone/ardupilot/s550_restore_4.7.1.param),
   which restores the last setup (from log 49) after the Nov 2026 Pixhawk reset.
+- **Back up after every calibration** (accel, radio, compass, battery voltage are all stored as
+  parameters). Close Mission Planner, keep the USB in, then:
+  ```powershell
+  python -m drone.params backup             # -> drone/config_baseline/pixhawk_backup_<date>.param
+  python -m drone.params restore drone/config_baseline/pixhawk_backup_<date>.param   # after a reset
+  ```
+  Restore keeps a copy of whatever was on the board first and reboots between passes, so settings
+  that only appear once a feature is on (the `BATT_*` ones) are written too. On this Pixhawk the
+  GPS is on **SERIAL 4/5** (the GPS port gave it no power), so `SERIAL3_PROTOCOL` is -1.
 - To look at one log by hand, open it in Mission Planner → *Review a Log*. At each touchdown look at:
 
   | Log field | What it tells you |

@@ -12,6 +12,8 @@
 # LAND_SPD_MS,0.3   <- was 0.5: gentlest final descent
 # PILOT_SPD_DN,1.0   <- was 0 (= PILOT_SPD_UP 2.5 m/s): the stick cannot slam it down
 # WP_SPD_DN,1.0   <- was 1.5
+# SERIAL3_PROTOCOL,-1   <- was 5: the GPS is plugged into SERIAL 4/5 (the GPS port gave it no power); GPS 1 uses the first GPS-protocol port, so SERIAL3 must not be one
+# BATT2_MONITOR,0   <- was 4: the Pixhawk 2.4.8 has one power-module port, so a second monitor only shows a fake "Bat2"
 # GPS1_TYPE,1   <- was 0: GPS was switched off (0 satellites in every 2026 log), so RTL/Loiter never worked
 #
 # Load: Mission Planner > CONFIG > Full Parameter List > Load from file > Write Params, reboot.
@@ -163,7 +165,7 @@ BATT2_FS_VOLTSRC,0
 BATT2_LOW_MAH,0
 BATT2_LOW_TIMER,10
 BATT2_LOW_VOLT,10.5
-BATT2_MONITOR,4
+BATT2_MONITOR,0
 BATT2_OPTIONS,0
 BATT2_SERIAL_NUM,-1
 BATT2_VLT_OFFSET,0
@@ -851,7 +853,7 @@ SERIAL2_OPTIONS,0
 SERIAL2_PROTOCOL,2
 SERIAL3_BAUD,230
 SERIAL3_OPTIONS,0
-SERIAL3_PROTOCOL,5
+SERIAL3_PROTOCOL,-1
 SERIAL4_BAUD,230
 SERIAL4_OPTIONS,0
 SERIAL4_PROTOCOL,5

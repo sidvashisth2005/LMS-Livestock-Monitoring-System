@@ -33,6 +33,7 @@ from pymavlink import mavutil
 from drone.flight import FlightLink
 from drone.landing_guard import GuardConfig, LandingGuard
 from drone.mission import MissionManager
+from drone.params import read_param_file
 from rover.vision import Det
 
 log = logging.getLogger("sitl")
@@ -56,16 +57,6 @@ SITL_ONLY = {
     "RNGFND1_TYPE": 100,  # SITL's simulated LiDAR stands in for the Benewake on SERIAL4
     "RC_OVERRIDE_TIME": -1,  # the test's throttle "stick" never times out (it is released explicitly)
 }
-
-
-def read_param_file(path: Path) -> dict[str, float]:
-    out = {}
-    for line in path.read_text().splitlines():
-        line = line.split("#", 1)[0].strip()
-        if "," in line:
-            k, v = line.split(",", 1)
-            out[k.strip()] = float(v)
-    return out
 
 
 def wanted_params() -> dict[str, float]:
