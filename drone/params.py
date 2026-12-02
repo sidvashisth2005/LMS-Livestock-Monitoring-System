@@ -9,14 +9,21 @@ Close Mission Planner first (it holds the port), keep the drone disarmed:
     python -m drone.params backup                       # -> drone/config_baseline/pixhawk_backup_<date>.param
     python -m drone.params restore drone/config_baseline/pixhawk_backup_<date>.param
     python -m drone.params backup --port COM9 --baud 57600   # over the telemetry radio
+    python -m drone.params logs                         # flight logs off the SD card -> D:/lms-ml/drone-logs
+    python -m drone.params backup --logs                # both
+
+Logs are big, so they go outside the repo; ones already downloaded (same name and size) are skipped.
+Read them with `python -m drone.log_report D:/lms-ml/drone-logs`.
 """
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
 
 BASELINE = Path(__file__).parent / "config_baseline"
+LOGS_DIR = Path(os.environ.get("LMS_DRONE_LOGS", "D:/lms-ml/drone-logs"))
 
 # Never written back: counters, values the board measures at boot, and sensor hardware IDs it
 # detects itself (a restored calibration is matched to the sensor by COMPASS_PRIO*_ID / INS_*_ID).
@@ -135,6 +142,60 @@ class Link:
         self.connect(timeout=60)
 
 
+def log_name(entry_id: int, time_utc: int) -> str:
+    stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime(time_utc)) if time_utc else "notime"
+    return f"log{entry_id:03d}_{stamp}.bin"
+
+
+def download_logs(link: Link, folder: Path = LOGS_DIR) -> list[Path]:
+    """Every DataFlash log on the Pixhawk's SD card that isn't in `folder` yet."""
+    m, mav = link.m, link.m.mav
+    folder.mkdir(parents=True, exist_ok=True)
+    mav.log_request_list_send(m.target_system, m.target_component, 0, 0xFFFF)
+    entries, total, last = {}, None, time.time()
+    while time.time() - last < 3 and (total is None or len(entries) < total):
+        e = m.recv_match(type="LOG_ENTRY", blocking=True, timeout=1)
+        if e:
+            total, last = e.num_logs, time.time()
+            if e.size:
+                entries[e.id] = e
+    saved = []
+    for e in sorted(entries.values(), key=lambda x: x.id):
+        out = folder / log_name(e.id, e.time_utc)
+        if out.exists() and out.stat().st_size == e.size:
+            continue
+        data, t0 = bytearray(e.size), time.time()
+        have: set[int] = set()  # offsets of the 90-byte chunks received so far
+        need = list(range(0, e.size, 90))
+        stalls = 0
+        while stalls < 5:
+            missing = [o for o in need if o not in have]
+            if not missing:
+                break
+            # ask only for the first gap, so data after a lost packet isn't fetched twice
+            start = missing[0]
+            end = next((o for o in need if o > start and o in have), e.size)
+            mav.log_request_data_send(m.target_system, m.target_component, e.id, start, end - start)
+            before = len(have)
+            while (d := m.recv_match(type="LOG_DATA", blocking=True, timeout=1)) is not None and d.id == e.id:
+                if d.count:
+                    data[d.ofs : d.ofs + d.count] = bytes(d.data[: d.count])
+                    have.add(d.ofs)
+                if d.ofs + d.count >= end:
+                    break
+            stalls = 0 if len(have) > before else stalls + 1
+        got = sum(min(90, e.size - o) for o in have)
+        if got < e.size:
+            print(f"log {e.id}: stopped at {got}/{e.size} bytes, skipped (try again over USB)")
+            continue
+        out.write_bytes(bytes(data))
+        saved.append(out)
+        print(f"log {e.id}: {e.size / 1e6:.1f} MB in {time.time() - t0:.0f} s -> {out}")
+    mav.log_request_end_send(m.target_system, m.target_component)
+    print(f"{len(entries)} log(s) on the SD card, {len(saved)} new, kept in {folder}")
+    return saved
+
+
 def backup(link: Link, out: Path | None) -> Path:
     params = link.fetch_all()
     stamp = time.strftime("%Y%m%d_%H%M")
@@ -167,14 +228,20 @@ def restore(link: Link, path: Path) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=("backup", "restore"))
+    ap.add_argument("action", choices=("backup", "restore", "logs"))
     ap.add_argument("file", nargs="?", type=Path, help="restore: the .param file; backup: where to save")
     ap.add_argument("--port", default="COM7", help="serial port (USB: ArduPilot COMx; radio: its COMx)")
     ap.add_argument("--baud", type=int, default=115200, help="115200 for USB, 57600 for the telemetry radio")
+    ap.add_argument("--logs", action="store_true", help="backup: also download the flight logs")
+    ap.add_argument("--logs-dir", type=Path, default=LOGS_DIR, help="where flight logs go (env LMS_DRONE_LOGS)")
     args = ap.parse_args()
     link = Link(args.port, args.baud)
     if args.action == "backup":
         backup(link, args.file)
+        if args.logs:
+            download_logs(link, args.logs_dir)
+    elif args.action == "logs":
+        download_logs(link, args.logs_dir)
     else:
         if not args.file:
             ap.error("restore needs the .param file")

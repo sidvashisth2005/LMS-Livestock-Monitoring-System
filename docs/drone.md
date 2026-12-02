@@ -206,7 +206,10 @@ steer onto a pad. The pilot's RC mode switch always wins.
   ```powershell
   python -m drone.params backup             # -> drone/config_baseline/pixhawk_backup_<date>.param
   python -m drone.params restore drone/config_baseline/pixhawk_backup_<date>.param   # after a reset
+  python -m drone.params logs               # flight logs off the SD card -> D:\lms-ml\drone-logs
   ```
+  Flight logs are too big for git, so they go to `D:\lms-ml\drone-logs` (or `LMS_DRONE_LOGS`);
+  logs already there are skipped, and a packet lost on the telemetry radio is fetched again.
   Restore keeps a copy of whatever was on the board first and reboots between passes, so settings
   that only appear once a feature is on (the `BATT_*` ones) are written too. On this Pixhawk the
   GPS is on **SERIAL 4/5** (the GPS port gave it no power), so `SERIAL3_PROTOCOL` is -1.
