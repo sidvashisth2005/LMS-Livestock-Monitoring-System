@@ -48,9 +48,8 @@ talks to rover Pi #2. Rover Pi #2 talks to the laptop. The browser only talks to
 5. **Laptop `.env`:** `DRONE_URL=http://ROVER_PI2_IP:8081`. Restart (`stop_all.ps1`, `run_all.ps1`),
    open the dashboard, and go to **Live view**.
 
-The `.service` files assume the user `pi` with the code in `/home/pi/lms-rover`. If a Pi uses
-another username, change `User=` and the paths in `infra/pi/lms-drone-*.service` before
-`lms-pi.sh install`.
+The `.service` files are written for the user `pi` in `/home/pi`; `lms-pi.sh install` rewrites
+them for whoever runs it, so the drone Pi's `drone` user (below) needs no edits.
 
 **Fixed addresses help.** The drone IPs are not discovered automatically. Reserve fixed IPs
 for the three Pis in the router or hotspot, so the `.env` values stay valid.

@@ -23,7 +23,12 @@ units() {
 
 case "$1" in
   install)
-    for k in $ALL; do sudo install -m 644 "$DIR/${UNIT[$k]}.service" /etc/systemd/system/; done
+    # the unit files say user pi in /home/pi; install them for whoever runs this (the drone Pi's
+    # user is "drone", see docs/drone.md), so the same files work on every Pi
+    for k in $ALL; do
+      sed -e "s#^User=pi\$#User=$(id -un)#" -e "s#/home/pi/#$HOME/#g" "$DIR/${UNIT[$k]}.service" |
+        sudo tee "/etc/systemd/system/${UNIT[$k]}.service" >/dev/null
+    done
     sudo systemctl daemon-reload
     echo "installed: $(for k in $ALL; do printf '%s ' "${UNIT[$k]}"; done)" ;;
   start|stop|restart|enable|disable)
