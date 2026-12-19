@@ -11,6 +11,8 @@ EnvironmentFile=/home/pi/lms-rover/.env
 ExecStart=/home/pi/lms-venv/bin/python -m rover.server --camera ${ROVER_CAMERA} --detector ${ROVER_DETECTOR} --mqtt ${MQTT_HOST}
 Restart=always
 RestartSec=3
+# listening for the belts (rover/belt_radio.py) needs Wi-Fi scans
+AmbientCapabilities=CAP_NET_ADMIN
 
 [Install]
 WantedBy=multi-user.target

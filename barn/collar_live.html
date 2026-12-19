@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collar Live</title>
+<style>
+  :root {
+    --bg: #f4f6f5; --panel: #ffffff; --ink: #18201d; --muted: #5d6b65; --line: #dde3e0;
+    --accent: #0f7a5c; --pulse: #c0392b; --warn: #b7791f; --bad: #c0392b; --good: #1e8449;
+    --grid: #e8ecea; --row-hl: #eef7f3;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101513; --panel: #182019; --ink: #e6ece9; --muted: #93a39c; --line: #2a3530;
+      --accent: #3fbf93; --pulse: #ff6b5b; --warn: #e0a83a; --bad: #ff6b5b; --good: #4cc77f;
+      --grid: #222c27; --row-hl: #1c2d25;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 16px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+  h2 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .pill.ok { color: var(--good); border-color: var(--good); }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .tile .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .tile .value { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 4px; }
+  .tile .value small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 3px; }
+  .tile .sub { font-size: 12px; color: var(--muted); margin-top: 2px; min-height: 1.4em; }
+  .tile.hr .value { color: var(--pulse); }
+  .good { color: var(--good) !important; } .warn { color: var(--warn) !important; } .bad { color: var(--bad) !important; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .charts { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .charts { grid-template-columns: 1fr; } }
+  canvas { width: 100%; height: 200px; display: block; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+  .tablewrap { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 13px; }
+  th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 600; font-size: 12px; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.report td { background: var(--row-hl); }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .bar h2 { margin: 0; }
+  button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line);
+           background: var(--bg); color: var(--ink); cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #events { font: 12px/1.6 ui-monospace, Consolas, monospace; max-height: 160px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  #events li { color: var(--muted); } #events li b { color: var(--ink); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Collar Live</h1>
+    <span id="conn" class="pill">connecting…</span>
+    <span id="age" class="pill">—</span>
+  </header>
+
+  <section class="tiles" aria-label="Latest readings">
+    <div class="tile hr"><div class="label">Heart rate</div><div class="value" id="hr">—</div><div class="sub" id="hr-sub">from the 5 s report</div></div>
+    <div class="tile"><div class="label">SpO2</div><div class="value" id="spo2">—</div><div class="sub" id="spo2-sub"></div></div>
+    <div class="tile"><div class="label">Finger / skin contact</div><div class="value" id="contact">—</div><div class="sub" id="contact-sub"></div></div>
+    <div class="tile"><div class="label">Temperature</div><div class="value" id="temp">—</div><div class="sub">DHT22 air</div></div>
+    <div class="tile"><div class="label">Humidity</div><div class="value" id="hum">—</div><div class="sub">DHT22 air</div></div>
+    <div class="tile"><div class="label">Motion</div><div class="value" id="g">—</div><div class="sub" id="steps">steps —</div></div>
+  </section>
+
+  <section class="charts">
+    <div class="panel">
+      <h2>Pulse signal (IR, last 30 s)</h2>
+      <canvas id="irChart" aria-label="Pulse IR signal chart"></canvas>
+      <p class="hint">Dashed line = 50,000: below it the collar counts "no contact". A steady band with a small ripple is a good reading; big jumps mean the finger moved.</p>
+    </div>
+    <div class="panel">
+      <h2>Acceleration (g, last 30 s)</h2>
+      <canvas id="gChart" aria-label="Acceleration chart"></canvas>
+      <p class="hint">1.0 g = still. A step is a spike above 1.25 g.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="bar">
+      <h2>Every second</h2>
+      <div><button id="pause" type="button">Pause table</button></div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th>Time</th><th>IR min</th><th>IR max</th><th>IR avg</th><th>Swing</th><th>Contact</th>
+          <th>g avg</th><th>g max</th><th>Temp °C</th><th>Hum %</th><th>HR</th><th>SpO2</th><th>Steps</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="hint">HR / SpO2 / Steps appear in the second the collar sent its 5 s report (highlighted rows); "—" there means the collar sent no trustworthy value. Swing = IR max − min in that second: a few hundred to ~2,000 is your pulse, much more is movement.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Events</h2>
+    <ul id="events"></ul>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const raw = [];       // {t, ir, g, temp, hum}
+const reports = [];   // {t, hr, spo2, steps, activity}
+let seq = 0, paused = false, lastData = 0, status = {};
+
+function fmtTime(t) { return new Date(t * 1000).toLocaleTimeString([], { hour12: false }); }
+function n(v, d = 0) { return v == null ? "—" : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); }
+
+async function poll() {
+  try {
+    const r = await fetch("/data?since=" + seq, { cache: "no-store" });
+    const d = await r.json();
+    status = d.status;
+    for (const it of d.items) {
+      seq = it.seq;
+      if (it.k === "raw") { raw.push(it); lastData = it.t; }
+      else if (it.k === "vitals") reports.push(it);
+      else if (it.k === "event") addEvent(it);
+    }
+    const cutoff = Date.now() / 1000 - 300;
+    while (raw.length && raw[0].t < cutoff) raw.shift();
+    while (reports.length && reports[0].t < cutoff) reports.shift();
+    render();
+  } catch (e) {
+    $("conn").textContent = "page server stopped"; $("conn").className = "pill bad";
+  }
+  setTimeout(poll, 500);
+}
+
+function addEvent(it) {
+  const li = document.createElement("li");
+  li.innerHTML = `${fmtTime(it.t)}  <b></b>`;
+  li.querySelector("b").textContent = it.text;
+  $("events").prepend(li);
+  while ($("events").children.length > 100) $("events").lastChild.remove();
+}
+
+function contactOf(ir) {
+  if (ir == null) return ["no sensor", "bad"];
+  if (ir < 5000) return ["none", "bad"];
+  if (ir < 50000) return ["weak", "warn"];
+  return ["good", "good"];
+}
+
+function render() {
+  const now = Date.now() / 1000;
+  const c = $("conn");
+  if (!status.connected) { c.textContent = status.port ? `${status.port}: not connected` : "looking for the collar…"; c.className = "pill bad"; }
+  else { c.textContent = `${status.port}: connected`; c.className = "pill ok"; }
+  $("age").textContent = lastData ? `last reading ${Math.max(0, now - lastData).toFixed(1)} s ago` : "waiting for readings";
+
+  const last = raw[raw.length - 1];
+  if (last) {
+    $("temp").innerHTML = last.temp == null ? "—" : `${n(last.temp, 1)}<small>°C</small>`;
+    $("hum").innerHTML = last.hum == null ? "—" : `${n(last.hum, 1)}<small>%</small>`;
+    $("g").innerHTML = last.g == null ? "—" : `${n(last.g, 2)}<small>g</small>`;
+    const [label, cls] = contactOf(last.ir);
+    $("contact").textContent = label; $("contact").className = "value " + cls;
+    // steadiness over the last 4 s: the window the pulse algorithm uses
+    const win = raw.filter(s => s.t > now - 4 && s.ir != null).map(s => s.ir);
+    if (win.length > 5) {
+      const lo = Math.min(...win), hi = Math.max(...win), avg = win.reduce((a, b) => a + b) / win.length;
+      const moving = (hi - lo) / avg > 0.08;
+      $("contact-sub").textContent = `IR ${n(last.ir)} · ${avg > 50000 ? (moving ? "moving: hold still" : "steady") : "press finger lightly"}`;
+    } else $("contact-sub").textContent = last.ir == null ? "MAX30102 not found" : `IR ${n(last.ir)}`;
+  }
+  const rep = reports[reports.length - 1];
+  if (rep) {
+    const ago = `${Math.round(now - rep.t)} s ago`;
+    $("hr").innerHTML = rep.hr == null ? "—" : `${rep.hr}<small>bpm</small>`;
+    $("hr-sub").textContent = rep.hr == null ? `no trustworthy value (${ago})` : `report ${ago}`;
+    $("spo2").innerHTML = rep.spo2 == null ? "—" : `${rep.spo2}<small>%</small>`;
+    $("spo2-sub").textContent = rep.spo2 == null ? `no trustworthy value (${ago})` : `report ${ago}`;
+    const total = reports.reduce((a, r) => a + (r.steps || 0), 0);
+    $("steps").textContent = `steps ${total} on this page · activity ${n(rep.activity, 3)} g`;
+  }
+
+  drawChart($("irChart"), raw.filter(s => s.t > now - 30), "ir", now, { line: 50000, color: "--pulse" });
+  drawChart($("gChart"), raw.filter(s => s.t > now - 30), "g", now, { line: 1.25, color: "--accent", min: 0.5, max: 1.6 });
+  if (!paused) renderTable(now);
+}
+
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+
+function drawChart(cv, pts, key, now, opt) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const x = cv.getContext("2d");
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.clearRect(0, 0, w, h);
+  const vals = pts.map(p => p[key]).filter(v => v != null);
+  let lo = opt.min ?? Math.min(...vals, opt.line), hi = opt.max ?? Math.max(...vals, opt.line);
+  if (!vals.length) { lo = opt.min ?? 0; hi = opt.max ?? opt.line * 2; }
+  if (opt.min == null) { const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad; }
+  const L = 56, R = 8, T = 8, B = 20;
+  const X = t => L + (t - (now - 30)) / 30 * (w - L - R);
+  const Y = v => T + (1 - (v - lo) / (hi - lo)) * (h - T - B);
+  x.font = "11px system-ui, sans-serif"; x.fillStyle = css("--muted"); x.strokeStyle = css("--grid"); x.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, y = Y(v);
+    x.beginPath(); x.moveTo(L, y); x.lineTo(w - R, y); x.stroke();
+    x.textAlign = "right"; x.fillText(key === "g" ? v.toFixed(2) : Math.round(v).toLocaleString(), L - 6, y + 4);
+  }
+  x.textAlign = "center";
+  for (let s = 0; s <= 30; s += 10) x.fillText(s === 0 ? "now" : `-${s}s`, X(now - s), h - 4);
+  x.setLineDash([4, 4]); x.strokeStyle = css("--muted");
+  x.beginPath(); x.moveTo(L, Y(opt.line)); x.lineTo(w - R, Y(opt.line)); x.stroke(); x.setLineDash([]);
+  x.strokeStyle = css(opt.color); x.lineWidth = 1.6; x.beginPath();
+  let started = false;
+  for (const p of pts) {
+    if (p[key] == null) { started = false; continue; }
+    const px = X(p.t), py = Y(Math.min(hi, Math.max(lo, p[key])));
+    started ? x.lineTo(px, py) : x.moveTo(px, py); started = true;
+  }
+  x.stroke();
+  if (!vals.length) { x.fillStyle = css("--muted"); x.fillText(key === "ir" ? "no pulse sensor data" : "no accelerometer data", (L + w) / 2, h / 2); }
+}
+
+function renderTable(now) {
+  const secs = new Map();
+  for (const s of raw) {
+    const k = Math.floor(s.t);
+    if (!secs.has(k)) secs.set(k, { ir: [], g: [], temp: null, hum: null });
+    const b = secs.get(k);
+    if (s.ir != null) b.ir.push(s.ir);
+    if (s.g != null) b.g.push(s.g);
+    if (s.temp != null) b.temp = s.temp;
+    if (s.hum != null) b.hum = s.hum;
+  }
+  const repBySec = new Map(reports.map(r => [Math.floor(r.t), r]));
+  const keys = [...secs.keys()].filter(k => k < Math.floor(now)).sort((a, b) => b - a).slice(0, 120);
+  const html = keys.map(k => {
+    const b = secs.get(k), r = repBySec.get(k);
+    const lo = b.ir.length ? Math.min(...b.ir) : null, hi = b.ir.length ? Math.max(...b.ir) : null;
+    const avg = b.ir.length ? b.ir.reduce((a, c) => a + c) / b.ir.length : null;
+    const [cl, cc] = contactOf(avg);
+    const swing = lo == null ? null : hi - lo;
+    const swingCls = swing == null ? "" : swing > 5000 ? "bad" : swing > 2500 ? "warn" : "";
+    const gavg = b.g.length ? b.g.reduce((a, c) => a + c) / b.g.length : null;
+    const gmax = b.g.length ? Math.max(...b.g) : null;
+    const cell = (v, cls = "") => `<td class="${cls}">${v}</td>`;
+    return `<tr class="${r ? "report" : ""}">` + cell(fmtTime(k)) + cell(n(lo)) + cell(n(hi)) + cell(n(avg)) +
+      cell(n(swing), swingCls) + cell(cl, cc) + cell(n(gavg, 3)) + cell(n(gmax, 2), gmax > 1.25 ? "warn" : "") +
+      cell(n(b.temp, 1)) + cell(n(b.hum, 1)) +
+      cell(r ? (r.hr ?? "—") : "") + cell(r ? (r.spo2 ?? "—") : "") + cell(r ? (r.steps ?? "—") : "") + "</tr>";
+  }).join("");
+  $("rows").innerHTML = html || `<tr><td colspan="13">waiting for readings…</td></tr>`;
+}
+
+$("pause").addEventListener("click", () => {
+  paused = !paused;
+  $("pause").textContent = paused ? "Resume table" : "Pause table";
+  if (!paused) renderTable(Date.now() / 1000);
+});
+poll();
+</script>
+</body>
+</html>

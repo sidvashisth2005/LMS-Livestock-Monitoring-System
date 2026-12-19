@@ -4,6 +4,11 @@
 
 Bad messages are counted and kept in the `lms:dead` stream for debugging instead of being
 dropped silently.
+
+A collar that keeps readings while the laptop is away adds "ack": 1 to each message. Once the
+message is safely in Redis, its ts goes back on lms/ack/<device id>, and only then does the collar
+forget it. (The broker alone can't confirm that: it may be up before this worker is.) A collar that
+missed the answer sends the reading again; it is answered again but stored once.
 """
 
 import json
@@ -32,6 +37,7 @@ ROUTES = {
     topics.DRONE_DETECTIONS_SUB: ("detections", DetectionsMsg, "rover_id"),
 }
 STREAM_MAXLEN = 2_000_000
+SEEN_MAX = 20_000  # collar readings remembered to spot repeats (a collar repeats at most its last hour)
 DEAD_MAXLEN = 10_000
 
 
@@ -66,13 +72,15 @@ class Ingest:
         self.bad = 0
         # messages are buffered and written to Redis in pipelined batches (one round trip each)
         self.buf: list[tuple[str, dict]] = []
+        self.acks: list[tuple[str, str]] = []  # (topic, ts) owed for what is in buf
+        self.seen: dict[tuple[str, int], None] = {}  # (topic, ts), oldest first
         self.lock = threading.Lock()
         # persistent session: the broker keeps queued messages while ingest is restarting
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="lms-ingest", clean_session=False)
         self.client.username_pw_set(settings.mqtt_user, settings.mqtt_password)
         self.client.on_connect = self.on_connect
         self.client.on_message = self.on_message
-        self.client.reconnect_delay_set(1, 30)
+        self.client.reconnect_delay_set(1, 1)
 
     def on_connect(self, client, _userdata, _flags, reason, _props):
         if reason.is_failure:
@@ -92,13 +100,22 @@ class Ingest:
                 self.buf.append(item)
             return
         with self.lock:
+            if b'"ack"' in msg.payload:
+                key = (msg.topic, int(model.ts))
+                self.acks.append((topics.ack(topics.device_id(msg.topic)), str(key[1])))
+                if key in self.seen:
+                    return
+                self.seen[key] = None
+                if len(self.seen) > SEEN_MAX:
+                    del self.seen[next(iter(self.seen))]
             self.ok += 1
             self.buf.append((STREAM_IN, {"type": name, "data": model.model_dump_json()}))
 
     def flush(self) -> None:
         with self.lock:
             batch, self.buf = self.buf, []
-        if not batch:
+            acks, self.acks = self.acks, []
+        if not batch and not acks:
             return
         pipe = self.r.pipeline(transaction=False)
         for stream, fields in batch:
@@ -109,7 +126,10 @@ class Ingest:
         except redis.RedisError:
             with self.lock:  # keep the batch for the next attempt
                 self.buf = batch + self.buf
+                self.acks = acks + self.acks
             raise
+        for topic, ts in acks:
+            self.client.publish(topic, ts, qos=0)
 
     def run(self):
         self.client.connect(settings.mqtt_host, settings.mqtt_port)

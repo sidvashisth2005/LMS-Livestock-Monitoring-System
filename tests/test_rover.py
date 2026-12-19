@@ -92,3 +92,38 @@ def test_green_detector_and_tracker_keep_ids():
     second = tracker.update(det.detect(img2))
     assert len(first) == len(second) == 1
     assert first[0].track_id == second[0].track_id
+
+
+def test_stuck_ultrasonic_is_set_up_again_and_stays_blocked(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    from rover.config import RoverConfig
+    from rover.drivers import brickpi
+
+    clock, sensor, setups = [1000.0], [0.0], []
+
+    class FakeBrickPi:
+        PORT_2, PORT_C, PORT_D = 2, 3, 4
+        SENSOR_TYPE = SimpleNamespace(EV3_ULTRASONIC_CM="us")
+
+        def set_sensor_type(self, port, kind):
+            setups.append(port)
+
+        def get_sensor(self, port):
+            return sensor[0]
+
+    monkeypatch.setitem(sys.modules, "brickpi3", SimpleNamespace(BrickPi3=FakeBrickPi, SensorError=OSError))
+    monkeypatch.setattr(brickpi.time, "time", lambda: clock[0])
+    hw = brickpi.BrickPiHardware(RoverConfig())
+    assert hw.distance_cm() is None  # first warm-up
+    for _ in range(60):  # 15 s of zeros after the warm-up
+        clock[0] += 0.25
+        if clock[0] >= 1004.0:
+            assert hw.distance_cm() == 0.0
+    assert len(setups) == 2
+    sensor[0] = 45.4
+    clock[0] += brickpi.ULTRASONIC_WARMUP_S
+    assert hw.distance_cm() == 45.4
+    clock[0] += 60
+    assert hw.distance_cm() == 45.4 and len(setups) == 2

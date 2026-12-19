@@ -26,7 +26,9 @@ case "$1" in
     # the unit files say user pi in /home/pi; install them for whoever runs this (the drone Pi's
     # user is "drone", see docs/drone.md), so the same files work on every Pi
     for k in $ALL; do
-      sed -e "s#^User=pi\$#User=$(id -un)#" -e "s#/home/pi/#$HOME/#g" "$DIR/${UNIT[$k]}.service" |
+      # git archive on Windows (autocrlf) gives the unit files CRLF endings: drop the \r first,
+      # or the User= line never matches
+      sed -e 's/\r$//' -e "s#^User=pi\$#User=$(id -un)#" -e "s#/home/pi/#$HOME/#g" "$DIR/${UNIT[$k]}.service" |
         sudo tee "/etc/systemd/system/${UNIT[$k]}.service" >/dev/null
     done
     sudo systemctl daemon-reload

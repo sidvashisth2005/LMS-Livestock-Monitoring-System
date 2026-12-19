@@ -34,11 +34,16 @@ Start-Part "notifier" @("-m", "backend.workers.notifier")
 Start-Part "api" @("-m", "uvicorn", "backend.api.main:app", "--host", "0.0.0.0", "--port", "8000")
 # hears the Pis' IP beacons and keeps .env / their MQTT_HOST pointed at the right addresses
 Start-Part "piwatch" @("infra\pi_watch.py", "--update")
+# tells the Wi-Fi collars this laptop's address, so they reconnect when the hotspot changes it
+Start-Part "brokerbeacon" @("infra\broker_beacon.py")
+# starts the WSL services again if one stops
+Start-Part "servicewatch" @("infra\service_watch.py")
 # Telegram message with the dashboard link whenever this laptop's Wi-Fi address changes
 Start-Part "dashlink" @("-m", "backend.workers.dashlink")
 if ($Simulator) {
     Start-Part "simulator" @("-m", "simulator.run", "live", "--backfill-hours", "48", "--backfill-interval", "120",
-        "--backfill-pause", "0", "--demo", "--interval", "15")
+        "--backfill-pause", "0", "--demo", "--interval", "15",
+        "--skip", "C001")  # C001 is the real belt: no virtual readings mixed into its record
 }
 if ($MockRover) {
     Start-Part "rover" @("-m", "rover.server", "--mock", "--camera", "synthetic", "--port", "8080", "--mqtt", "127.0.0.1")

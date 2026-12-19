@@ -29,6 +29,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from common import topics
+from common.broker_link import keep_connected
 from common.schemas import Detection, DetectionsMsg
 from drone.camera_stream import token_ok
 from rover.drivers.camera import MjpegCamera, make_camera
@@ -202,9 +203,7 @@ def mqtt_connect(host: str):
 
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"lms-drone-{os.getpid()}")
     c.username_pw_set(os.environ.get("MQTT_USER", ""), os.environ.get("MQTT_PASSWORD", ""))
-    c.reconnect_delay_set(1, 30)
-    c.connect_async(host, int(os.environ.get("MQTT_PORT", 1883)))
-    c.loop_start()
+    keep_connected(c, host, int(os.environ.get("MQTT_PORT", 1883)), os.environ.get("MQTT_PASSWORD", ""))
     return c
 
 

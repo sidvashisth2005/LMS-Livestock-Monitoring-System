@@ -7,7 +7,10 @@
    barn service is enabled: it shows the IP itself when it starts).
 3. No address (no known Wi-Fi in range): starts its own Wi-Fi hotspot "LMS-<hostname>" (password
    in /etc/lms/ap.conf), reachable at 10.42.0.1, so you can SSH in and add a network. It stays up
-   10 min, longer while someone is connected, then the Pi tries its known networks again.
+   2 min, longer while someone is connected, then the Pi tries its known networks again.
+4. Stays running: looks every second whether the network is still there. When it is gone it makes
+   the Wi-Fi search every 5 s (NetworkManager alone slows down to every 2 min), and when the Wi-Fi
+   says connected but the router stopped answering for 30 s it connects again.
 
 On the laptop, `python infra/find_pi.py` finds the Pis on the same Wi-Fi or over a direct cable.
 Standard library only: runs with the system python3.
@@ -24,7 +27,9 @@ AP_CON = "LMS-setup"
 AP_IP = "10.42.0.1"
 BOOT_TXT = Path("/boot/firmware/lms-ip.txt")
 WAIT_S = 90
-AP_MIN_S = 600
+AP_MIN_S = 120
+SCAN_S = 5
+DEAD_S = 30
 
 
 def run(*cmd: str) -> str:
@@ -46,14 +51,65 @@ def addresses() -> list[tuple[str, str]]:
     return out
 
 
+def scan() -> None:
+    """Look for Wi-Fi now; NetworkManager joins a known network as soon as it is seen."""
+    run("nmcli", "device", "wifi", "rescan", "ifname", "wlan0")
+
+
 def wait_for_address(seconds: float) -> list[tuple[str, str]]:
-    end = time.time() + seconds
-    while time.time() < end:
+    end = time.monotonic() + seconds  # the clock jumps at boot (a Pi has no battery clock)
+    scanned = 0.0
+    while time.monotonic() < end:
         found = addresses()
         if found:
             return found
-        time.sleep(3)
+        if time.monotonic() - scanned >= SCAN_S:
+            scan()
+            scanned = time.monotonic()
+        time.sleep(1)
     return []
+
+
+def gateway_answers() -> bool | None:
+    """Does the Wi-Fi's router answer a ping? None when there is no Wi-Fi route."""
+    route = run("ip", "-4", "route", "show", "default", "dev", "wlan0").split()
+    if "via" not in route:
+        return None
+    return "1 received" in run("ping", "-c", "1", "-W", "2", route[route.index("via") + 1])
+
+
+def keep_online(last: list[tuple[str, str]]) -> None:
+    """Never returns: notices a lost network within a second and gets back on it."""
+    lost_at = scanned = pinged = 0.0
+    answered_at = None  # only trust silence from a router that has answered before
+    while True:
+        time.sleep(1)
+        now, found = time.monotonic(), addresses()
+        if not found:
+            answered_at = None
+            if not lost_at:
+                lost_at = now
+                print("network lost; searching", flush=True)
+            if now - scanned >= SCAN_S:
+                scan()
+                scanned = time.monotonic()
+            continue
+        if lost_at:
+            print(f"network back after {now - lost_at:.0f} s", flush=True)
+            lost_at = 0.0
+        if found != last:
+            announce([f"{ifname} {ip}" for ifname, ip in found])
+            last = found
+        if now - pinged >= SCAN_S:
+            pinged = now
+            if gateway_answers():
+                answered_at = now
+            elif answered_at is not None and now - answered_at > DEAD_S:
+                print("Wi-Fi is connected but dead; connecting again", flush=True)
+                name = run("nmcli", "-g", "GENERAL.CONNECTION", "device", "show", "wlan0").strip()
+                if name:
+                    run("nmcli", "connection", "up", "id", name)
+                answered_at = None
 
 
 def has_sense_hat() -> bool:
@@ -144,6 +200,7 @@ def main() -> None:
     announce([f"{ifname} {ip}" for ifname, ip in found])
     if not barn_service_enabled():
         scroll("IP " + " ".join(ip for _, ip in found))
+    keep_online(found)
 
 
 if __name__ == "__main__":

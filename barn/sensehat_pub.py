@@ -52,6 +52,7 @@ from common import topics
 from common.schemas import EnvMsg, StationEventMsg, StationStateMsg, dew_point
 
 log = logging.getLogger("sensehat")
+SENSOR_TRIES = 10  # failed readings in a row, one a second, before starting over
 BAND_COLOURS = [(72, (0, 120, 0)), (79, (200, 160, 0)), (89, (220, 80, 0)), (999, (200, 0, 0))]
 # screen -> (icon letter, colour) shown between scrolls of its value
 ICONS = {
@@ -245,11 +246,14 @@ class Station:
         t_sensor = (t_hum + t_pres) / 2 if t_pres else t_hum
         temp = corrected_air_temp(t_sensor, cpu_temp(), self.args.factor)
         pressure = s.get_pressure()
+        humidity = s.get_humidity()
+        if not humidity:
+            raise OSError("the humidity sensor gives no reading")
         msg = EnvMsg(
             station_id=self.args.station,
             ts=time.time(),
             temp=round(temp, 2),
-            humidity=round(s.get_humidity(), 1),
+            humidity=round(humidity, 1),
             pressure=round(pressure, 1) if pressure else None,
             **self.imu.summary(),
         )
@@ -283,7 +287,7 @@ class Station:
     def value_for(self, screen: str) -> str:
         m = self.latest
         if screen == "ip":
-            return self.ip
+            return ip_address()  # can change while running (hotspot restarted)
         if screen == "alerts":
             return str(self.state.open_alerts)
         if m is None:
@@ -365,15 +369,21 @@ class Station:
         # say where to find us (headless Pi); the IMU settles meanwhile
         self.sense.show_message(f"IP {self.ip}", scroll_speed=self.scroll_speed, text_colour=(0, 200, 255))
         next_pub = time.time()
+        failed = 0
         self.sense.stick.get_events()  # drop presses from before start
         while not self.stop:
             now = time.time()
             if now >= next_pub:
                 try:
                     self.read_and_publish()
+                    failed = 0
+                    next_pub = now + self.args.interval
                 except Exception:
-                    log.exception("reading failed")
-                next_pub = now + self.args.interval
+                    failed += 1
+                    log.exception("reading failed (%d)", failed)
+                    if failed >= SENSOR_TRIES:  # systemd starts the station again, which sets the HAT up anew
+                        raise SystemExit("Sense HAT does not answer; restarting") from None
+                    next_pub = now + 1
             for e in self.sense.stick.get_events():
                 action = self.menu.handle(e.timestamp, e.direction, e.action)
                 if action in ("next", "prev"):

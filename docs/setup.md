@@ -41,13 +41,15 @@ Create a bot with @BotFather, put the token in `.env` as `TELEGRAM_BOT_TOKEN`, m
 
 Raspberry Pi OS 64-bit (Trixie). Packages: `python3-opencv python3-picamera2 python3-sense-hat python3-serial python3-spidev i2c-tools`. SPI and I2C must be enabled. Make the venv with `python3 -m venv --system-site-packages ~/lms-venv` and install BrickPi3 from the DexterInd repo. Details and the Pixy2 build are in [`docs/pixy2.md`](pixy2.md).
 
+`infra/pi/setup_pi.sh` does all of that (except the Pixy2 build); the first deploy to a new Pi runs it.
+
 Deploy from the laptop (Git Bash, repo root). This copies the committed code, installs the Python packages, creates `~/lms-rover/.env` the first time (MQTT and rover token taken from the laptop `.env`), and installs the systemd services:
 
 ```bash
-bash infra/pi/deploy.sh                       # PI=pi@<ip> bash infra/pi/deploy.sh if the IP changed
-ssh pi@<pi-ip> "~/lms-rover/infra/pi/lms-pi.sh start rover"      # rover | sensehat | uno | pixy | all
-ssh pi@<pi-ip> "~/lms-rover/infra/pi/lms-pi.sh status"
-ssh pi@<pi-ip> "~/lms-rover/infra/pi/lms-pi.sh enable all"       # start at every boot
+bash infra/pi/deploy.sh                       # PI=lmspi@<rover-ip> bash infra/pi/deploy.sh if the IP changed
+ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh start rover"      # rover | sensehat | uno | pixy | all
+ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh status"
+ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh enable all"       # start at every boot
 ```
 
 | Service | What it runs | Settings in `~/lms-rover/.env` |

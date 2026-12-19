@@ -1,0 +1,18 @@
+{
+  "rooms": 500,
+  "planner": {
+    "arrived": 452,
+    "hit": 28,
+    "too slow": 20,
+    "cm_off_90_percent": 32,
+    "median_seconds": 16.0
+  },
+  "learned": {
+    "arrived": 397,
+    "hit": 101,
+    "too slow": 2,
+    "cm_off_90_percent": 30,
+    "median_seconds": 11.2
+  },
+  "use": "planner"
+}

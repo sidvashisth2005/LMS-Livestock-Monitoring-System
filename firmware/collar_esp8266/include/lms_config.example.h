@@ -16,9 +16,10 @@
 #define REPORT_SECONDS 5    // vitals (activity/steps) to lms/collar/<id>/vitals
 #define ENV_SECONDS    30   // DHT22 air reading to lms/barn/<id>-collar/env
 
-// --- pins (ESPresso Lite V2 labels) ---
-#define PIN_SDA     4    // top header "SDA": GY-521 + OLED share I2C
-#define PIN_SCL     5    // top header "SCL"
-#define PIN_DHT     12   // header "3V3 12 14 GND": DHT22 data on 12 (10k pull-up to 3V3)
-#define PIN_BUTTON  13   // on-board GPIO13 button: next OLED page
-#define PIN_LED     2    // on-board GPIO2 LED (active low): blinks on each send
+// --- pins: GPIO numbers (ESPresso Lite V2 labels; NodeMCU labels in brackets) ---
+#define PIN_SDA     4    // [D2] top header "SDA": MAX30102 + GY-521 + OLED share I2C
+#define PIN_SCL     5    // [D1] top header "SCL"
+#define PIN_DHT     12   // [D6] header "3V3 12 14 GND": DHT22 data on 12 (10k pull-up to 3V3)
+#define PIN_ONEWIRE 14   // [D5] DS18B20 body temperature probe (optional): data, 4.7k pull-up to 3V3
+#define PIN_BUTTON  13   // [D7] on-board GPIO13 button (NodeMCU: none, optional to GND): next OLED page
+#define PIN_LED     2    // [D4] on-board GPIO2 LED (active low): blinks on each send

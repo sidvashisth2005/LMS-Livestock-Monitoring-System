@@ -35,7 +35,7 @@ Example: gaay C017 ka temperature herd se 1°C zyada hai aur 20 minute se zyada 
 
 ## 3. Bade concepts, ek-ek line mein
 
-- **SSH**: laptop se Pi ka terminal chalana, network ke through. `ssh pi@10.77.218.209 "hostname"` likha → command Pi pe chali → jawab laptop pe aaya.
+- **SSH**: laptop se Pi ka terminal chalana, network ke through. `ssh lmspi@<rover-ip> "hostname"` likha → command Pi pe chali → jawab laptop pe aaya.
 - **MQTT**: ek "post office" jaisa system. Sensor ek *topic* (address) pe message bhejta hai, jaise `lms/collar/C001/vitals`, aur jo bhi us topic ko sun raha hai, use mil jaata hai. Ye post office program **Mosquitto** hai (port 1883).
 - **JSON**: data likhne ka simple format: `{"animal_id":"C001","hr":68,"spo2":97}`.
 - **Redis Stream**: ek line (queue). Messages isme lagte hain aur worker ek-ek karke uthata hai. Worker band ho jaaye to messages khote nahi, line mein pade rehte hain.
@@ -111,6 +111,26 @@ Rover ka apna web server (`rover/server.py`, port 8080) video stream, status aur
 
 ---
 
+### 4.5 Rover ke missions (Rover page)
+
+| Mission | Kya karta hai |
+|---|---|
+| **Follow** | Dashboard par chuno: insaan, gaay, kutta, koi bhi jaanwar, ya video mein kisi par tap karo. Bina chune insaan ke peeche kabhi nahi jaata. ~1 m door rehta hai, beech mein kuch aaye to ghoom kar nikalta hai. |
+| **Find belt** | Belt ke Wi-Fi signal se uske paas jaata hai, phir camera se pehenne wale tak, aur photo leta hai. Kai log dikhein aur samajh na aaye to dashboard par poochta hai. |
+| **Patrol** | 1 minute 5x5 ft ke square mein ghoomta hai aur alag-alag jaanwar ginta hai. |
+| **Home** | "Set home here" wali jagah par wapas. Doori pahiyon se ginta hai, isliye thoda farak aata hai. |
+| **Guard** | Khada rehkar dekhta hai. Insaan ya kutta dikhe to Telegram par photo, 2 minute mein zyada se zyada ek. |
+| **Voice** | Mic dabakar Hindi/English: "gaay ke peeche chalo", "C001 dhoondo", "gasht lagao", "ghar jao", "pehra do", "ruko". Chrome aawaz Google ko bhejta hai; localhost ya HTTPS link chahiye. |
+
+Alert par **Send rover** button hai. Khud-ba-khud jaana `ROVER_AUTO_ALERT=1` se (pehle se band).
+
+**Pehli baar (ek step theek ho tabhi agla):**
+1. Motors (left MD, right MC) aur ultrasonic (S2) lagao, pahiye hawa mein. Rover service band karo (`sudo systemctl stop lms-rover`), phir `~/lms-rover` mein `~/lms-venv/bin/python -m rover.patrol --check`
+2. `--calibrate forward`, phir `--calibrate turn`. Jo number mile use `.env` mein `ROVER_WHEEL_CM` aur `ROVER_TRACK_CM` likho, service chalu karo.
+3. Khaali jagah mein Patrol, phir Follow, phir Find belt.
+
+Ultrasonic ke bina Patrol, Find aur Home chalu hi nahi hote. Numbers aur asli test ka haal: `docs/ml.md` section 7 aur 8.
+
 ## 5. Har folder aur file: kya hai, chalane pe kya hota hai
 
 ### `common/` (sabki common bhasha)
@@ -149,7 +169,7 @@ Rover ka apna web server (`rover/server.py`, port 8080) video stream, status aur
 | `disease/train.py` | `python -m ml.disease.train` | Symptoms → bimari wala model train karke `artifacts/` mein save |
 | `disease/predict.py` | (API use karta hai) | 3 symptoms do → top-3 bimariyan + % |
 | `detection/run_pipeline.sh` | WSL: `bash ml/detection/run_pipeline.sh` | Cow dataset download → YOLO11n training (GPU) → ONNX/NCNN export |
-| `detection/models/` | — | `coco_yolo11n.onnx` (rover abhi yahi use karta hai: gaay + insaan), `cow.onnx` (sirf gaay, behtar), NCNN folders |
+| `detection/models/` | — | `coco_yolo11n_ncnn_model` (rover yahi use karta hai: insaan + jaanwar; `coco_yolo11n.onnx` wahi model, thoda dheema), `cow.onnx` (sirf gaay, behtar), NCNN folders |
 
 ### `rover/` (Pi pe chalta hai; laptop pe `--mock` se)
 | File | Kaam |
@@ -230,18 +250,18 @@ ESP32 ki settings (Wi-Fi, MQTT, animal id) serial monitor se set hoti hain (`hel
 ## 8. Pi ko door se (remotely) kaise chalate hain
 
 1. **Same Wi-Fi:** laptop aur Pi dono "Siddhant Vashisth 11" pe hone chahiye. Pi ka IP: Pi pe `hostname -I` (abhi 10.77.218.209; hotspot badla to IP badal sakta hai).
-2. **SSH bina password:** laptop ki SSH key Pi pe installed hai, isliye `ssh pi@10.77.218.209 "uptime"` seedha chalta hai.
+2. **SSH bina password:** laptop ki SSH key Pi pe installed hai, isliye `ssh lmspi@<rover-ip> "uptime"` seedha chalta hai.
 3. **Services chalana:**
    ```bash
-   ssh pi@10.77.218.209 "~/lms-rover/infra/pi/lms-pi.sh start rover"     # rover chalu
-   ssh pi@10.77.218.209 "~/lms-rover/infra/pi/lms-pi.sh status"          # kya chal raha hai
-   ssh pi@10.77.218.209 "~/lms-rover/infra/pi/lms-pi.sh logs rover"      # live log
-   ssh pi@10.77.218.209 "~/lms-rover/infra/pi/lms-pi.sh enable all"      # boot pe auto-start
+   ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh start rover"     # rover chalu
+   ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh status"          # kya chal raha hai
+   ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh logs rover"      # live log
+   ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh enable all"      # boot pe auto-start
    ```
 4. **Browser se:** dashboard ka Rover page (laptop API ke through). Camera test ke liye `http://10.77.218.209:8000` (pixy service).
 5. **Code update:** laptop pe commit → `bash infra/pi/deploy.sh` → `lms-pi.sh restart rover`.
 6. **Bahar se (future):** Tailscale lagane se Pi ko ek fixed `100.x.x.x` address milta hai jo kisi bhi network se chalta hai (`docs/deployment.md`).
-7. **Pi band karna:** `ssh pi@10.77.218.209 "sudo shutdown -h now"`. Hara LED band ho jaaye, tab hi power hatao.
+7. **Pi band karna:** `ssh lmspi@<rover-ip> "sudo shutdown -h now"`. Hara LED band ho jaaye, tab hi power hatao.
 
 ⚠️ Jo command motors ghuma sakti hai (rover service, follow mode, control pad), use chalane se pehle tracks hawa mein utha do.
 
@@ -254,7 +274,7 @@ ESP32 ki settings (Wi-Fi, MQTT, animal id) serial monitor se set hoti hain (`hel
 .\infra\run_all.ps1 -Simulator -Tunnel        # services + workers + API + 50 gaay + public link
 .venv\Scripts\python infra\check_services.py   # sab OK?
 # Pi
-ssh pi@10.77.218.209 "~/lms-rover/infra/pi/lms-pi.sh start all"
+ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh start all"
 # Browser: http://127.0.0.1:8000  ya tunnel link (logs\tunnel.log mein)
 # Band karna:
 .\infra\stop_all.ps1

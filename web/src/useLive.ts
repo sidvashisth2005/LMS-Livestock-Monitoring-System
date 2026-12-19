@@ -45,7 +45,7 @@ export function useLive(onMessage: (m: LiveMessage) => void): "connecting" | "li
       ws.onclose = () => {
         if (closed) return;
         setState("offline");
-        retry = Math.min(retry + 1, 6);
+        retry = Math.min(retry + 1, 2); // 1 s, then every 2 s
         timer = window.setTimeout(connect, 500 * 2 ** retry);
       };
     };

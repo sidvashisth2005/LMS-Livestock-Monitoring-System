@@ -89,6 +89,11 @@ def run_live(args) -> None:
     herd = Herd(args.cows, args.seed, args.climate, args.event_rate)
     client = mqtt_client()
     now = time.time()
+    real = {a.strip() for a in args.skip.split(",") if a.strip()}
+
+    def step(t: float, dt: float):
+        msgs, env = herd.step(t, dt)
+        return [m for m in msgs if m.animal_id not in real], env
 
     if args.demo:
         demo = [
@@ -106,11 +111,11 @@ def run_live(args) -> None:
     t = now - args.backfill_hours * HOUR
     if args.backfill_hours:
         print(f"backfilling {args.backfill_hours} h ...", flush=True)
-        step = max(args.interval, args.backfill_interval)
+        dt = max(args.interval, args.backfill_interval)
         while t < now:
-            msgs, env = herd.step(t, step)
+            msgs, env = step(t, dt)
             publish(client, msgs, env, wait=True)
-            t += step
+            t += dt
             time.sleep(args.backfill_pause)
         print("backfill done, now live", flush=True)
 
@@ -119,7 +124,7 @@ def run_live(args) -> None:
         next_tick = time.time()
         while True:
             t = time.time()
-            msgs, env = herd.step(t, args.interval)
+            msgs, env = step(t, args.interval)
             publish(client, msgs, env)
             print(f"{time.strftime('%H:%M:%S')} sent {len(msgs)} collars + env (THI {env.thi})", flush=True)
             next_tick += args.interval
@@ -160,6 +165,9 @@ def main() -> None:
     live.add_argument("--backfill-interval", type=float, default=60.0)
     live.add_argument("--backfill-pause", type=float, default=0.01, help="seconds between backfill ticks")
     live.add_argument("--demo", action="store_true")
+    live.add_argument(
+        "--skip", default="", help="ids worn by real collars (C001,C002): never send made-up data for them"
+    )
     live.add_argument("--labels", default="simulator/out/live_labels.csv")
     args = ap.parse_args()
     run_offline(args) if args.mode == "offline" else run_live(args)

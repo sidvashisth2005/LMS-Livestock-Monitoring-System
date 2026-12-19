@@ -6,6 +6,7 @@ COLLAR_VITALS_SUB = f"{PREFIX}/collar/+/vitals"
 BARN_ENV_SUB = f"{PREFIX}/barn/+/env"
 BARN_EVENT_SUB = f"{PREFIX}/barn/+/event"
 ROVER_STATUS_SUB = f"{PREFIX}/rover/+/status"
+ROVER_EVENT_SUB = f"{PREFIX}/rover/+/event"
 ROVER_DETECTIONS_SUB = f"{PREFIX}/rover/+/detections"
 DRONE_DETECTIONS_SUB = f"{PREFIX}/drone/+/detections"
 ALERTS = f"{PREFIX}/alerts"
@@ -32,6 +33,11 @@ def rover_status(rover_id: str) -> str:
     return f"{PREFIX}/rover/{rover_id}/status"
 
 
+def rover_event(rover_id: str) -> str:
+    """Something the rover did or saw on its own, with a photo (backend/workers/notifier.py sends it on)."""
+    return f"{PREFIX}/rover/{rover_id}/event"
+
+
 def rover_detections(rover_id: str) -> str:
     return f"{PREFIX}/rover/{rover_id}/detections"
 
@@ -47,3 +53,8 @@ def device_id(topic: str) -> str:
     if len(parts) != 4 or parts[0] != PREFIX:
         raise ValueError(f"not an LMS device topic: {topic}")
     return parts[2]
+
+
+def ack(device_id: str) -> str:
+    """Backend -> collar: the ts of a reading that is now stored (backend/workers/ingest.py)."""
+    return f"{PREFIX}/ack/{device_id}"

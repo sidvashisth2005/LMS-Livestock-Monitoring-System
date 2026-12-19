@@ -6,6 +6,7 @@ bootloader and its RTS hard reset does nothing).
 Hold the GPIO00 button while it waits; do NOT press RESET (that resets it mid-flash).
 It pulses DTR until the ESP8266 shows 'boot mode:(1,x)' (GPIO0 low at reset), then flashes
 at once over the SAME open port, so no DTR edge resets it back to normal mode."""
+
 import re
 import sys
 import time

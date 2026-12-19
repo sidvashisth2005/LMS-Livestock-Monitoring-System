@@ -20,6 +20,9 @@ pool = ConnectionPool(
     max_size=10,
     open=False,
     configure=_configure,
+    # a Postgres restart (Ubuntu's automatic updates do that) leaves dead connections in the pool:
+    # test each one before use and replace it, instead of failing the request
+    check=ConnectionPool.check_connection,
     kwargs={"row_factory": dict_row},
 )
 

@@ -21,20 +21,20 @@ Padhne ka tarika: upar se neeche order mein padho — har part pichhle pe based 
 
 ### A2. OS flash karna (Raspberry Pi Imager)
 - **Kya hai:** Pi ka OS SD card pe "flash" (likha) jaata hai. Imager ek app hai jo OS download karke card pe likhta hai aur pehle se settings (Wi-Fi, user, SSH) daal deta hai.
-- **Humne kaise use kiya:** Raspberry Pi OS 64-bit (Debian 13 Trixie) desktop. Hostname `lmspi`, user `pi`, Wi-Fi, SSH public-key — sab Imager ke "customisation" mein daala, isliye pehle boot pe hi bina password SSH chal gaya.
+- **Humne kaise use kiya:** Raspberry Pi OS 64-bit (Debian 13 Trixie) desktop. Hostname `lmspi`, user `lmspi` (barn Pi: dono `rpi-1`), Wi-Fi, SSH public-key — sab Imager ke "customisation" mein daala, isliye pehle boot pe hi bina password SSH chal gaya.
 - **Khud kaise karoge:** Imager → Device: Pi 4 → OS: Raspberry Pi OS (64-bit) → Storage: SD card → Edit settings (hostname, user/password, Wi-Fi, locale `Asia/Kolkata`, keyboard `us`, SSH with public key) → Write. **64-bit kyun:** PyTorch/YOLO/NCNN sirf 64-bit pe aate hain. **Keyboard `in` mat lena** — wo Hindi (Devanagari) layout hai.
 
 ### A3. SSH aur SSH keys
 - **Kya hai:** SSH = doosre computer pe secure terminal. **Key pair** = do files: private key (sirf tumhare laptop pe, secret) aur public key (Pi pe rakhte hain). Pi check karta hai ki tumhare paas matching private key hai — password ki zarurat nahi.
 - **Kis kaam aata hai:** Servers, Pi, cloud machines ko remotely chalana; scripts automate karna (password type nahi karna padta).
-- **Humne kaise use kiya:** Laptop pe `~/.ssh/id_ed25519` banayi, public key Imager se Pi pe daali. Ab saari Pi commands `ssh -o BatchMode=yes pi@10.77.218.209 "..."` se chalti hain.
+- **Humne kaise use kiya:** Laptop pe `~/.ssh/id_ed25519` banayi, public key Imager se Pi pe daali. Ab saari Pi commands `ssh -o BatchMode=yes lmspi@<rover-ip> "..."` se chalti hain.
 - **Khud kaise karoge:**
   ```
   ssh-keygen -t ed25519            # key banao (Enter dabate jao)
-  type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh pi@<ip> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
-  ssh pi@<ip>                      # ab bina password
+  type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh lmspi@<rover-ip> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+  ssh lmspi@<rover-ip>                      # ab bina password
   ```
-  Files bhejna: `scp file.py pi@<ip>:~/`.
+  Files bhejna: `scp file.py lmspi@<rover-ip>:~/`.
 
 ### A4. Network, IP address, DHCP, hotspot
 - **Kya hai:** Har device ko network pe ek **IP address** milta hai (jaise `10.77.218.209`). **DHCP** = router/hotspot apne aap IP baantta hai. Same subnet (pehle 3 hisse same, jaise `10.77.218.x`) wale devices hi seedha baat kar sakte hain.

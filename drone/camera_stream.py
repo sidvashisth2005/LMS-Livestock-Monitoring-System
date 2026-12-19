@@ -30,7 +30,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from rover.drivers.camera import make_camera
+from rover.drivers.camera import open_camera
 
 log = logging.getLogger("drone.cam")
 
@@ -66,7 +66,7 @@ class Streamer:
     def __init__(
         self, camera: str, max_fps: float = 15, quality: int = 70, rotate: int = 0, guard=None, record_dir=None
     ):
-        self.camera = make_camera(camera)
+        self.camera = open_camera(camera)
         self.guard = guard  # LandingGuard: sees every frame, draws the landing spot on it
         self.recorder = Recorder(record_dir, max_fps) if record_dir else None
         self.max_fps = max_fps

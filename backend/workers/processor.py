@@ -86,14 +86,14 @@ class Processor:
             except psycopg.OperationalError as e:
                 log.warning("database not reachable (%s); retrying in %.0fs", e, delay)
                 time.sleep(delay)
-                delay = min(delay * 2, 30)
+                delay = min(delay * 2, 4)
 
     @staticmethod
     def _mqtt():
         """Publisher for station state; connects in the background and keeps retrying."""
         c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"lms-processor-{os.getpid()}")
         c.username_pw_set(settings.mqtt_user, settings.mqtt_password)
-        c.reconnect_delay_set(1, 30)
+        c.reconnect_delay_set(1, 1)
         c.connect_async(settings.mqtt_host, settings.mqtt_port)
         c.loop_start()
         return c

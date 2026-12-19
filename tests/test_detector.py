@@ -30,6 +30,14 @@ def test_fever_alert_after_hold_time():
     assert fever[0].ts - T0 >= 20 * MIN
 
 
+def test_one_collar_alone_still_gets_a_fever_warning():
+    alerts = feed_herd(Detector(), T0, 40, sick="C000", sick_temp=40.6, n=1)
+    assert [(a.kind, a.severity) for a in alerts] == [("fever", "warning")]
+    assert alerts[0].ts - T0 >= 20 * MIN
+    # 39.7 C could just be a hot day when there is no herd to compare with
+    assert feed_herd(Detector(), T0, 60, sick="C000", sick_temp=39.7, n=1) == []
+
+
 def test_single_glitch_does_not_alert():
     alerts = feed_herd(Detector(), T0, 60, glitch_at=10)
     assert alerts == []

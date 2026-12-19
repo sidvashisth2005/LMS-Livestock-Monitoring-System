@@ -4,7 +4,7 @@
 
 Everything after `--` is passed to this same Python interpreter. Output goes to
 logs/<name>.log (appended), including a line for every restart. A child that ran for a
-while resets the backoff, so a one-off crash restarts in 2 s but a crash loop slows to 60 s.
+while resets the backoff, so a one-off crash restarts in 2 s but a crash loop slows to 10 s.
 """
 
 import signal
@@ -42,7 +42,7 @@ def main() -> None:
         code = proc.wait()
         if stopping:
             break
-        delay = 2.0 if time.time() - started > 60 else min(delay * 2, 60)
+        delay = 2.0 if time.time() - started > 60 else min(delay * 2, 10)
         log.write(f"--- {time.strftime('%H:%M:%S')} supervise: {name} exited with {code}; restart in {delay:.0f}s\n")
         time.sleep(delay)
 

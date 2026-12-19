@@ -2,14 +2,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bot, Hand, OctagonX, Pause, Power } from "lucide-react";
 import { api, authedUrl, errorText } from "../api";
 import { Card, ErrorNote, Page } from "../components/ui";
+import Events from "../components/rover/Events";
+import MapView from "../components/rover/MapView";
+import Missions, { type LastMission } from "../components/rover/Missions";
+import VoiceButton from "../components/rover/VoiceButton";
 import { fmt } from "../format";
 
 type Mode = "idle" | "manual" | "follow";
+type Doing = Mode | "patrol" | "find" | "home" | "guard";
 type Direction = "forward" | "backward" | "left" | "right" | "stop";
 
 interface RoverStatus {
   rover_id: string;
-  mode: Mode;
+  mode: Doing;
+  state?: string;
   battery: number | null;
   distance_cm: number | null;
   blocked: boolean;
@@ -24,7 +30,23 @@ interface RoverStatus {
   stop_cm?: number;
   person_close?: boolean;
   safety?: string | null;
+  ultrasonic?: boolean;
+  target?: { kind: "auto" | "label" | "track"; value: string | number | null };
+  belts?: Record<string, number>;
+  last_mission?: LastMission | null;
 }
+
+const TARGETS = [
+  ["", "Nearest farm animal"],
+  ["person", "A person"],
+  ["animal", "Any animal"],
+  ["cow", "Cow"],
+  ["dog", "Dog"],
+  ["cat", "Cat"],
+  ["sheep", "Sheep"],
+  ["horse", "Horse"],
+  ["bird", "Bird"],
+];
 
 /** Why forward motion is blocked, in words: the rover's own reason, else person, else obstacle. */
 function blockedText(s: RoverStatus): string {
@@ -126,6 +148,25 @@ export default function Rover() {
     }
   };
 
+  const setTarget = async (body: { label?: string; x?: number; y?: number }) => {
+    try {
+      await api.post("/api/rover/target", body);
+      setError(null);
+      poll();
+      return true;
+    } catch (e) {
+      setError(errorText(e));
+      return false;
+    }
+  };
+
+  /** Tap somebody in the video to follow them (during "find" the mission waits for this choice). */
+  const tap = async (e: React.MouseEvent<HTMLImageElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const ok = await setTarget({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+    if (ok && status?.mode !== "find") setMode("follow");
+  };
+
   const [stopped, setStopped] = useState<string | null>(null);
 
   const shutdown = async () => {
@@ -176,7 +217,13 @@ export default function Rover() {
       }
     >
       <ErrorNote text={error} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      {status?.ultrasonic === false && (
+        <p className="mb-4 rounded-xl bg-amber-100 px-4 py-2 text-sm text-amber-900">
+          The ultrasonic gives no reading: the rover does not stop for obstacles, and missions that drive are off.
+        </p>
+      )}
+      {/* on a phone: video, then the controls with Stop, then the rest */}
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px] lg:grid-rows-[auto_1fr]">
         <Card className="!p-3">
           <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-black">
             {online ? (
@@ -184,8 +231,9 @@ export default function Rover() {
                 key={streamKey}
                 src={authedUrl("/api/rover/stream.mjpg")}
                 onError={() => window.setTimeout(() => setStreamKey((k) => k + 1), 2000)}
-                alt="Rover camera"
-                className="h-full w-full object-contain"
+                alt="Rover camera. Tap a person or animal to follow it."
+                onClick={tap}
+                className="h-full w-full cursor-crosshair object-contain"
               />
             ) : (
               <div className="flex h-full items-center justify-center text-gray-400">Rover offline</div>
@@ -203,7 +251,7 @@ export default function Rover() {
           </div>
         </Card>
 
-        <div className="space-y-6">
+        <div className="space-y-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <Card>
             <h2 className="mb-3 text-xl font-semibold text-forest-800">Mode</h2>
             <div className="grid grid-cols-3 gap-2">
@@ -225,7 +273,22 @@ export default function Rover() {
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-xs text-gray-500">Follow: the rover tracks the nearest detected cow. Driving switches to manual.</p>
+            <label className="mt-3 flex items-center gap-2 text-sm text-forest-800">
+              Follow
+              <select
+                value={status?.target?.kind === "label" ? String(status.target.value) : status?.target?.kind === "track" ? "track" : ""}
+                disabled={!online}
+                onChange={(e) => setTarget(e.target.value ? { label: e.target.value } : {})}
+                className="flex-1 rounded-lg border bg-white px-2 py-1"
+              >
+                {status?.target?.kind === "track" && <option value="track">The one you tapped</option>}
+                {TARGETS.map(([v, text]) => (
+                  <option key={v} value={v}>{text}</option>
+                ))}
+              </select>
+            </label>
+            {status?.state && status.mode !== "idle" && <p className="mt-2 text-sm font-medium text-forest-800">{status.state}</p>}
+            <p className="mt-2 text-xs text-gray-500">Or tap somebody in the video. People are followed only when you choose them. Driving or Idle ends everything else.</p>
           </Card>
 
           <Card>
@@ -263,12 +326,14 @@ export default function Rover() {
             <p className="mt-2 text-xs text-gray-500">Hold a button (or W/A/S/D) to drive; release to stop. Space stops.</p>
           </Card>
 
+          <VoiceButton online={online} onDone={poll} />
+
           <Card>
             <h2 className="mb-3 text-xl font-semibold text-forest-800">Sensors</h2>
             <dl className="grid grid-cols-2 gap-y-1 text-sm">
               <dt className="text-gray-500">Obstacle</dt>
               <dd className={`tabular-nums ${dist != null && dist < (status?.stop_cm ?? 20) ? "font-semibold text-red-700" : ""}`}>
-                {dist == null ? "no echo" : `${dist.toFixed(0)} cm`}
+                {status?.ultrasonic === false ? "no sensor" : dist == null ? "no echo" : `${dist.toFixed(0)} cm`}
               </dd>
               <dt className="text-gray-500">Battery</dt>
               <dd className={`tabular-nums ${status?.battery != null && status.battery < 9.5 ? "text-red-700" : ""}`}>
@@ -288,6 +353,21 @@ export default function Rover() {
               </dd>
             </dl>
           </Card>
+        </div>
+
+        <div className="space-y-6">
+          <div className="grid items-start gap-6 md:grid-cols-2">
+            <Missions
+              online={online}
+              mode={status?.mode}
+              belts={status?.belts ?? {}}
+              last={status?.last_mission}
+              onError={setError}
+              onChange={poll}
+            />
+            <MapView online={online} />
+          </div>
+          <Events online={online} />
         </div>
       </div>
     </Page>

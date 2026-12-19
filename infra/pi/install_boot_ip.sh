@@ -24,5 +24,16 @@ fi
 
 systemctl daemon-reload
 systemctl enable lms-boot-ip.service
+# NetworkManager gives up on a network after 4 failed joins: never give up. Wi-Fi power saving makes
+# the Pi miss broadcasts and answer late: off.
+cat > /etc/NetworkManager/conf.d/lms.conf <<'EOF'
+[main]
+autoconnect-retries-default=0
+
+[connection]
+wifi.powersave=2
+EOF
+nmcli general reload
+systemctl restart lms-boot-ip.service
 sync  # survive a power cut right after installing
 echo "installed: lms-boot-ip runs at every boot (journalctl -u lms-boot-ip)"

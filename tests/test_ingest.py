@@ -1,7 +1,9 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 
+from backend.workers import ingest
 from backend.workers.ingest import parse, route
 
 
@@ -26,3 +28,36 @@ def test_topic_overrides_payload_id():
 def test_bad_payloads_raise(payload):
     with pytest.raises(Exception):  # noqa: B017 - ValueError or ValidationError
         parse("lms/collar/C001/vitals", payload)
+
+
+class _FakePipe:
+    def __init__(self, fail):
+        self.fail = fail
+
+    def xadd(self, *a, **k):
+        pass
+
+    def execute(self):
+        if self.fail:
+            raise ingest.redis.RedisError("down")
+
+
+def test_ack_is_sent_only_once_the_reading_is_stored():
+    sent = []
+    w = ingest.Ingest()
+    w.client = SimpleNamespace(publish=lambda topic, payload, qos: sent.append((topic, payload)))
+    payload = b'{"animal_id":"C001","activity":0.01,"ts":1797000000,"ack":1}'
+    w.on_message(None, None, SimpleNamespace(topic="lms/collar/C001/vitals", payload=payload))
+    w.on_message(None, None, SimpleNamespace(topic="lms/collar/C002/vitals", payload=b'{"animal_id":"C002"}'))
+    w.r = SimpleNamespace(pipeline=lambda transaction: _FakePipe(fail=True))
+    with pytest.raises(ingest.redis.RedisError):
+        w.flush()
+    assert sent == []
+    w.r = SimpleNamespace(pipeline=lambda transaction: _FakePipe(fail=False))
+    w.flush()
+    assert sent == [("lms/ack/C001", "1797000000")]
+    # the collar missed the answer and sends it again: answered again, not stored again
+    w.on_message(None, None, SimpleNamespace(topic="lms/collar/C001/vitals", payload=payload))
+    assert w.buf == []
+    w.flush()
+    assert len(sent) == 2

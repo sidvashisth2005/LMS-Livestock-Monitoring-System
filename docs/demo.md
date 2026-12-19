@@ -29,7 +29,7 @@ collar / UNO / Sense HAT ──MQTT──►  LAPTOP  ◄──HTTP── rover 
 Get-Content logs\tunnel.log | Select-String trycloudflare   # the public link
 ```
 
-On the Pi: `ssh pi@<pi-ip> "~/lms-rover/infra/pi/lms-pi.sh start all"`.
+On the Pi: `ssh lmspi@<rover-ip> "~/lms-rover/infra/pi/lms-pi.sh start all"`.
 Open the public link on your phone and log in once to check it.
 
 ## Script (6 minutes)

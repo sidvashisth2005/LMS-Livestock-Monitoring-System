@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tell the laptop (and your phone) where this Pi is. Runs on both Pis as a user service.
 
-Every 10 s, while the Pi has an address, it broadcasts one small UDP packet on each network it is on
+Every second, while the Pi has an address, it broadcasts one small UDP packet on each network it is on
 (port 50505): {"lms": "pi", "host", "user", "role", "ips", "ssid", "boot"}. The laptop's infra/pi_watch.py
 hears it and keeps .env and the Pi's MQTT_HOST pointed at the right addresses.
 
@@ -24,7 +24,7 @@ import urllib.request
 from pathlib import Path
 
 PORT = 50505
-EVERY_S = 10
+EVERY_S = 1
 CONF = Path.home() / ".config" / "lms" / "beacon.env"
 
 
@@ -96,6 +96,8 @@ def main() -> None:
     host, user = socket.gethostname(), getpass.getuser()
     role = conf.get("LMS_ROLE", os.environ.get("LMS_ROLE", ""))
     told: tuple = ()
+    named: tuple = ()
+    ssid = ""
     # changes on every boot: lets the laptop tell "the rover was switched on again" from a repeat
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -104,7 +106,8 @@ def main() -> None:
         found = addresses()
         if found:
             ips = [ip for _, ip, _ in found]
-            ssid = wifi_name()
+            if tuple(ips) != named:  # asking NetworkManager every second would be a waste
+                ssid, named = wifi_name(), tuple(ips)
             msg = json.dumps(
                 {"lms": "pi", "host": host, "user": user, "role": role, "ips": ips, "ssid": ssid, "boot": boot}
             )
@@ -124,6 +127,8 @@ def main() -> None:
                     text += f"\n📊 Dashboard {link}"
                 if telegram(conf, text):
                     told = tuple(ips)
+        else:
+            named = ()
         time.sleep(EVERY_S)
 
 

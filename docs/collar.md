@@ -138,3 +138,38 @@ Pi pe lagana ho (laptop ki jagah): Pi ki `~/lms-rover/.env` mein `UNO_PORT=auto`
 | `espnow` / `espnow_c3` | Router ke bina, gateway ESP32 ko radio se | Khet / bina Wi-Fi |
 
 Sleep modes mein setting badalni ho to: reset dabao aur 6 s ke andar koi bhi command type karo (jaise `show`). Collar jaagta rahega jab tak `reboot` na karo.
+
+---
+
+# ESP8266 belt (NodeMCU): jo abhi chal raha hai
+
+`firmware/collar_esp8266`. Power bank se chalta hai, USB data cable ki zaroorat nahi. Sab kuch Wi-Fi se.
+
+```
+belt ──Wi-Fi──► laptop (MQTT) ──► database, dashboard, Telegram alerts
+     └─Wi-Fi──► apna web page http://<belt ka IP>/ ──► usi Wi-Fi ka koi bhi phone ya laptop
+```
+
+| Cheez | NodeMCU pin |
+|---|---|
+| MAX30102, GY-521, OLED (teeno same 2 taar) | SDA **D2**, SCL **D1** |
+| DHT22 (hawa ka temperature + nami) | **D6** |
+| **DS18B20 waterproof probe (body temperature)** | peela **D5**, laal 3V3, kaala GND, aur 4.7 kΩ resistor D5 se 3V3 tak |
+
+**Rozana chalana**
+1. Phone hotspot on karo (2.4 GHz), laptop usi se jodo, `.\infra\run_all.ps1` chalao.
+2. Belt ko power bank do. OLED pe thodi der mein belt ka address aata hai.
+3. Phone ya laptop ke browser mein wahi address kholo. Poora dashboard: `http://<laptop ka IP>:8000`.
+
+**Khud sambhalta hai**
+- Laptop ka IP badla: `infra/broker_beacon.py` (run_all chalata hai) har 5 s batata hai ki laptop kahan hai; belt khud naye address pe jaata hai.
+- Laptop band ya door: belt lagbhag 1 ghante ki readings apne paas rakhta hai, aur laptop aate hi sahi time ke saath bhej deta hai. Bijli gayi to wo stored readings chali jaati hain.
+- Sensor ka taar nikla/laga: 1–2 s mein khud pakad leta hai.
+- `hr`/`spo2` tabhi aata hai jab lagataar results ek doosre se milte hain. Hilne par number nahi, `--` aata hai.
+
+**Dhyan do**
+- DHT22 sirf hawa naapta hai. Bukhar ka alert DS18B20 ke bina nahi aa sakta. Ek hi belt ho to alert 40 °C se upar 20 minute rehne par aata hai; 5 ya zyada belt hon to herd se compare hota hai. Skin ka temperature body ke andar se kam hota hai, isliye asli janwar pe thermometer se milana zaroori hai.
+- Kuch power bank kam current dekh ke khud band ho jaate hain. Pehle 30 minute chala ke dekho.
+- `C001` asli belt hai: simulator is id ka nakli data nahi bhejta (`run_all.ps1 -Simulator`).
+
+Flash: `pio run -d firmware/collar_esp8266 -e nodemcu -t upload`. Wi-Fi badalna ho to USB serial pe `ssid ...`, `pass ...`, `reboot` (`help` se sab commands).

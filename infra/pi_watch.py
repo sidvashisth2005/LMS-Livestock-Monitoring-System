@@ -4,8 +4,7 @@
     .venv/Scripts/python infra/pi_watch.py --update   ...and update .env + the Pi's MQTT_HOST (run_all does this)
 
 The Pis broadcast every 10 s on UDP 50505. Windows Firewall must let that in once:
-infra/firewall_mqtt.ps1 (admin) adds the rule. After ROVER_URL changes, restart the API
-(stop_all / run_all) so the dashboard's Rover page follows.
+infra/firewall_mqtt.ps1 (admin) adds the rule. The API follows a changed ROVER_URL by itself.
 
 Wake-up: the dashboard's "Stop rover & dashboard" button powers the rover off, writes
 logs/dashboard_sleep.json with the rover's boot id and stops everything on the laptop except
@@ -85,7 +84,7 @@ def main() -> None:
     sock.bind(("0.0.0.0", PORT))
     print(f"listening for Pi beacons on UDP {PORT}", flush=True)
     seen: dict[str, tuple] = {}  # user -> (pi address, laptop address)
-    state: dict[str, dict] = {}  # user -> {"addr", "boot", "host", "ts"} (logs/pi_state.json)
+    state: dict[str, dict] = {}  # user -> {"role", "addr", "boot", "host", "ts"} (logs/pi_state.json)
     while True:
         data, (addr, _) = sock.recvfrom(2048)
         try:
@@ -98,7 +97,7 @@ def main() -> None:
         role = find_pi.ROLE[user]
         boot = msg.get("boot")
         if state.get(user, {}).get("boot") != boot or state.get(user, {}).get("addr") != addr:
-            state[user] = {"addr": addr, "boot": boot, "host": msg.get("host"), "ts": time.time()}
+            state[user] = {"role": role, "addr": addr, "boot": boot, "host": msg.get("host"), "ts": time.time()}
             save_state(state)
         if role == "rover":
             wake_if_rover_restarted(boot)

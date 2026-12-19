@@ -9,6 +9,8 @@ def connect(client_id: str, subscribe: dict | None = None):
     subscriptions are renewed on every (re)connect."""
     import paho.mqtt.client as mqtt
 
+    from common.broker_link import keep_connected
+
     try:
         from dotenv import load_dotenv
 
@@ -17,7 +19,7 @@ def connect(client_id: str, subscribe: dict | None = None):
         pass
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
     c.username_pw_set(os.environ.get("MQTT_USER", ""), os.environ.get("MQTT_PASSWORD", ""))
-    c.reconnect_delay_set(1, 60)
+    c.max_queued_messages_set(5000)  # the laptop is away: ~1.5 days of readings wait here
     if subscribe:
 
         def on_connect(client, _userdata, _flags, reason, _props):
@@ -32,6 +34,10 @@ def connect(client_id: str, subscribe: dict | None = None):
 
         c.on_connect = on_connect
         c.on_message = on_message
-    c.connect_async(os.environ.get("MQTT_HOST", "127.0.0.1"), int(os.environ.get("MQTT_PORT", 1883)))
-    c.loop_start()
+    keep_connected(
+        c,
+        os.environ.get("MQTT_HOST", "127.0.0.1"),
+        int(os.environ.get("MQTT_PORT", 1883)),
+        os.environ.get("MQTT_PASSWORD", ""),
+    )
     return c

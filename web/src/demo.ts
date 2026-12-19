@@ -126,8 +126,27 @@ function predict(kb: Kb, species: string, selected: string[]) {
 const roverStatus = () => ({
   rover_id: "rover1", mode: "follow", battery: 78, distance_cm: 142, blocked: false, left_dps: 120, right_dps: 104,
   camera: "picamera2", detector: "yolo11n", targets: 7, seen: { cow: 7 }, fps: 14.8, mock: false, stop_cm: 20, person_close: false, safety: null,
-  source: "rover1", link: true,
+  source: "rover1", link: true, state: "follow: cow, approaching", ultrasonic: true, target: { kind: "auto", value: null },
+  belts: { C001: -52, C014: -71 },
+  last_mission: { name: "find", result: "C001: reached a cow (only one here, signal -43 dBm)", ts: Date.now() / 1000 - 900 },
 });
+
+/** A drive through a small yard: out, around two things, back. */
+const roverMap = () => {
+  const trail: [number, number][] = [];
+  for (let i = 0; i <= 60; i++) trail.push([Math.round(150 * Math.sin(i / 20)), Math.round(70 * Math.sin(i / 9))]);
+  const ring = (cx: number, cy: number, r: number): [number, number][] =>
+    Array.from({ length: 14 }, (_, i) => [cx + r * Math.cos(i / 2.2), cy + r * Math.sin(i / 2.2)]);
+  return {
+    x: 21, y: 26, heading: -20, size_cm: 30, trail, obstacles: [...ring(70, -60, 18), ...ring(120, 120, 25)],
+    path: [[60, 10], [110, 30], [170, 60]], goal: [170, 60], belt: [190, 70, 45], calibrated: true,
+  };
+};
+
+const roverEvents = () => [
+  { id: 2, ts: Date.now() / 1000 - 900, kind: "found", text: "C001: reached a cow (only one here, signal -43 dBm)", photo: true },
+  { id: 1, ts: Date.now() / 1000 - 5400, kind: "patrol", text: "Patrol finished: 6 cow, 1 person", photo: false },
+];
 
 const droneStatus = () => ({
   source: "mjpeg:drone1", detector: "aerial.onnx@416", fps: 15, vision_fps: 8, seen: { cow: 37 }, link: true,
@@ -182,6 +201,8 @@ async function route(method: string, url: string, params: Record<string, string 
       { ts: now() - 40000, station_id: "barn1", kind: "knock", value: 1.8, detail: null },
     ]];
   if (path === "/api/rover/status") return [200, roverStatus()];
+  if (path === "/api/rover/map") return [200, roverMap()];
+  if (path === "/api/rover/events") return [200, roverEvents()];
   if (path === "/api/drone/status") return [200, droneStatus()];
   if (path.startsWith("/api/rover/")) return [200, { ok: true, mode: body?.mode ?? "follow" }];
   if (path === "/api/public/disease/kb") {

@@ -69,7 +69,7 @@ Rover boot pe **idle** mode mein shuru hota hai: motors sirf dashboard ke comman
 .\infra\stop_all.ps1       # laptop: sab band
 ```
 
-Pi pe (ya laptop se `ssh pi@<pi-ip> "<command>"`):
+Pi pe (ya laptop se `ssh lmspi@<rover-ip> "<command>"`):
 
 ```bash
 ~/lms-rover/infra/pi/lms-pi.sh start rover     # abhi chalao
@@ -114,7 +114,7 @@ Pi pe (ya laptop se `ssh pi@<pi-ip> "<command>"`):
 
 | Tarika | Kab kaam aata hai | Kaise |
 |---|---|---|
-| **Beacon (automatic)** | Pi kisi bhi Wi-Fi se jude | Dono Pi har 10 s apna IP broadcast karte hain (`lms-beacon` user service). Laptop pe `run_all` ka `piwatch` sunta hai aur `.env` + Pi ka `MQTT_HOST` khud update karta hai (`logs\piwatch.log`). IP badla to **Telegram** pe message bhi |
+| **Beacon (automatic)** | Pi kisi bhi Wi-Fi se jude | Dono Pi har second apna IP broadcast karte hain (`lms-beacon` user service). Laptop pe `run_all` ka `piwatch` sunta hai aur `.env` + Pi ka `MQTT_HOST` khud update karta hai (`logs\piwatch.log`). IP badla to **Telegram** pe message bhi |
 | **Phone pe dashboard** | phone same Wi-Fi pe | Telegram pe link aata hai: laptop backend start hone pe, laptop ka IP badalne pe, aur har Pi ke "online" message me. Bot ko `/link` bhejo to kabhi bhi turant link (`dashlink` worker, `run_all` me) |
 | **Laptop finder** (sabse aasaan) | Pi aur laptop same Wi-Fi pe | `.venv\Scripts\python infra\find_pi.py` → dono Pi ka IP. `--update` = laptop `.env` (ROVER_URL, BARN_PI) + Pi ki `.env` (MQTT_HOST) khud update |
 | **LAN cable** | Wi-Fi nahi, laptop me Ethernet port | Pi ↔ laptop cable, phir wahi `find_pi.py` (IPv6 link-local se dhoondhta hai) |
@@ -123,5 +123,5 @@ Pi pe (ya laptop se `ssh pi@<pi-ip> "<command>"`):
 | **SD card** | sab fail | card laptop me lagao → boot partition me `lms-ip.txt` |
 
 Ek baar har Pi pe: `.venv\Scripts\python infra\find_pi.py --install` → beacon (sudo nahi chahiye) +
-`lms-boot-ip` (hotspot, SD-card file, boot LED; passwordless sudo chahiye). ROVER_URL badle to laptop API
-restart karo (`stop_all` → `run_all`).
+`lms-boot-ip` (hotspot, SD-card file, boot LED; passwordless sudo chahiye). ROVER_URL badle to dashboard
+khud naya address le leta hai, restart nahi chahiye.

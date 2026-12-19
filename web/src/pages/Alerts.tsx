@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, errorText, type Alert, type Severity } from "../api";
 import { useLive } from "../useLive";
 import { Card, Empty, ErrorNote, LiveDot, Page, StatusChip } from "../components/ui";
@@ -30,6 +30,17 @@ export default function Alerts() {
   const live = useLive((m) => {
     if (m.type === "alert") load();
   });
+
+  const navigate = useNavigate();
+  const sendRover = async (a: Alert) => {
+    if (!window.confirm(`Send the rover to ${a.animal_id}? It drives by itself until it finds the belt. Is the way clear?`)) return;
+    try {
+      await api.post("/api/rover/mission", { name: "find", options: { belt: a.animal_id, reason: a.message } });
+      navigate("/rover");
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
 
   const ack = async (id: number) => {
     try {
@@ -93,6 +104,11 @@ export default function Alerts() {
                     <td className="py-2 pr-3">{titleCase(a.kind)}</td>
                     <td className="py-2 pr-3 text-gray-700">{a.message}</td>
                     <td className="whitespace-nowrap py-2 text-right">
+                      {a.animal_id && !a.acked_at && (
+                        <button onClick={() => sendRover(a)} className="mr-4 text-emerald-700 hover:underline">
+                          Send rover
+                        </button>
+                      )}
                       {a.acked_at ? (
                         <span className="text-xs text-gray-500">handled by {a.acked_by}</span>
                       ) : (

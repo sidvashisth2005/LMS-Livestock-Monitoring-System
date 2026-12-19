@@ -141,3 +141,46 @@ A public page, **/disease**, needs no login: for owners who don't use the rest o
 - API: `GET /api/public/disease/kb?species=`, `POST /api/public/disease/predict` (no auth, nothing stored).
 
 The old first-version model (section 2, cattle only, 26 diseases) is kept for reference but no longer served.
+
+## 7. Rover follower: a gentler fine-tune that still lost (2026-12-19)
+
+The rover's camera is 20-30 cm above the floor, so close up it sees legs. `prepare_follow.py` cut such low crops out of COCO (4,823 photos + 3,195 crops for training; 830 photos and 587 crops for validation) and `train_follow.py` continued the stock YOLO11n with a frozen backbone, learning rate 0.0005 and COCO's own 80 classes. Scores at 320 px, recall / mAP50:
+
+| Model | Person, whole photo | Person, low crop | Dog, whole photo | Cow, whole photo |
+|---|---|---|---|---|
+| **Stock (rover)** | 0.51 / 0.62 | 0.73 / 0.78 | 0.60 / 0.70 | 0.54 / 0.61 |
+| Fine-tuned, best epoch | 0.53 / 0.56 | 0.76 / 0.79 | 0.37 / 0.52 | 0.53 / 0.54 |
+| 85 % stock + 15 % fine-tuned weights | 0.53 / 0.62 | 0.74 / 0.80 | 0.59 / 0.69 | 0.52 / 0.62 |
+
+Training was stopped after 5 of 25 epochs: the first epoch was the best and validation fell from then on. The blend is 1-2 points better on people, but on low crops it finds fewer dogs (0.47 -> 0.42) and cows (0.33 -> 0.28), and the blend share was chosen on the same photos. That is too little to change a model that has to notice people, so **the rover keeps the stock model**. Photos taken by the rover itself would help more than COCO crops.
+
+What did help is the runtime. On the rover's Pi 4 (`bench_pi.py`):
+
+| Export | ms | Pictures/s |
+|---|---|---|
+| ONNX 320 (used before) | 127 | 7.9 |
+| **NCNN 320 (rover)** | 103 | 9.7 |
+| NCNN 416 (sees further) | 171 | 5.9 |
+| ONNX 416 | 216 | 4.6 |
+
+While idle the rover now looks only 4 times a second; the Pi went from 76 to 63 C.
+
+Around the detector, `rover/vision.py` predicts where each track goes and compares colours, so somebody hidden for a moment gets their old number back.
+
+## 8. Finding the way: planner against reinforcement learning (2026-12-19)
+
+`ml/nav/env.py` simulates rooms with walls, boxes and moving animals, the rover's narrow sonar beam, wheel slip and motor lag. Two ways to drive, same inputs (position, one sonar reading, goal):
+
+- **planner** (`rover/planner.py`): map of what the sonar saw, A* path, looks left and right before entering unseen space.
+- **learned** (`ml/nav/train.py`): PPO, 700 rounds in 1,024 rooms at once, 1,274 simulated driving hours in 17 minutes on an RTX 3050.
+
+The same 500 unseen rooms (`ml/nav/compare.py`):
+
+| | Arrived | Hit something | Too slow | Median time |
+|---|---|---|---|---|
+| **planner (rover)** | 452 (90.4 %) | 28 (5.6 %) | 20 | 16.0 s |
+| learned | 397 (79.4 %) | 101 (20.2 %) | 2 | 11.2 s |
+
+The learned policy is faster but hits 3.6 times as often, so **the rover uses the planner**. `ROVER_NAVIGATOR=policy` switches to the learned one for a demo; the 20 cm stop of `rover/safety.py` stays in charge either way. These are simulation results: the real rover has not driven either yet.
+
+**Finding a belt** (`rover/locate.py`, `FindMission`): the belt sends out its own Wi-Fi name, the rover measures its strength at several spots and a particle filter estimates the place; the camera does the last metres. In 12 simulated rooms with one person it reached them 12 times, about 1.2 m away, in 30-72 s, touching nothing. The simulated signal (-41 dBm at 1 m, 26 dB per factor 10, +-3 dB) is an assumption: **how the real signal falls with distance has not been measured yet** (`python -m rover.belt_radio --belt C001 --at 1`, then 2, 3, 5 m).

@@ -5,12 +5,12 @@
     .venv/Scripts/python infra/find_pi.py --install   ...and install the boot IP announcer on them
 
 Looks on every Wi-Fi/Ethernet network of this laptop (port 22, then `ssh user@ip hostname` with
-the users pi and rpi-1), and on a direct Ethernet cable through IPv6 link-local addresses, which
+the users in USERS), and on a direct Ethernet cable through IPv6 link-local addresses, which
 need no DHCP. The Pis must already have this laptop's SSH key.
 
---update: rover Pi (user pi) -> ROVER_URL in .env, barn Pi (user rpi-1) -> BARN_PI in .env, and
+--update: rover Pi (user lmspi) -> ROVER_URL in .env, barn Pi (user rpi-1) -> BARN_PI in .env, and
 MQTT_HOST on each Pi = this laptop's address on that network (their services are restarted if
-running). Restart the laptop API afterwards so it uses the new ROVER_URL.
+running). The laptop API picks up the new ROVER_URL by itself.
 --install: copies infra/pi to the Pi and installs lms-beacon (IP broadcast every 10 s + Telegram on
 change, user service) and lms-boot-ip (setup hotspot, SD-card file; needs passwordless sudo).
 The setup-hotspot password comes from PI_SETUP_AP_PASSWORD in .env (created if missing).
@@ -30,8 +30,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV = ROOT / ".env"
-USERS = ["pi", "rpi-1"]  # rover Pi, barn Pi
-ROLE = {"pi": "rover", "rpi-1": "barn"}
+USERS = ["lmspi", "pi", "rpi-1"]  # rover Pi, older rover Pi, barn Pi
+ROLE = {"lmspi": "rover", "pi": "rover", "rpi-1": "barn"}
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new"]
 
 
@@ -131,23 +131,22 @@ def update(user: str, addr: str, laptop_ip: str | None) -> None:
     role = ROLE[user]
     if role == "rover":
         set_env("ROVER_URL", f"http://{addr}:8080")
-        env_file, restart = "~/lms-rover/.env", "systemctl is-active -q lms-rover && sudo systemctl restart lms-rover"
+        env_file = "~/lms-rover/.env"
     else:
         set_env("BARN_PI", f"{user}@{addr}")
-        env_file, restart = (
-            "~/lms/.env",
-            ("systemctl --user is-active -q lms-sensehat && bash ~/lms/infra/pi/lms-barn.sh restart"),
-        )
-    print(f"  .env: {'ROVER_URL' if role == 'rover' else 'BARN_PI'} -> {addr}")
+        env_file = "~/lms/.env"
+    print(f"  .env: {'ROVER_URL' if role == 'rover' else 'BARN_PI'} -> {addr}", flush=True)
     if laptop_ip:
-        # only touch the Pi (and restart its service) when MQTT_HOST really changes
+        # for its next start; a running service follows the laptop by itself (common/broker_link.py)
         cmd = (
             f"test -f {env_file} && ! grep -qx 'MQTT_HOST={laptop_ip}' {env_file} && "
-            f"sed -i 's/^MQTT_HOST=.*/MQTT_HOST={laptop_ip}/' {env_file} && echo changed && {{ {restart}; true; }}"
+            f"sed -i 's/^MQTT_HOST=.*/MQTT_HOST={laptop_ip}/' {env_file} && sync && echo changed"
         )
         r = sh([*SSH, f"{user}@{addr}", cmd], timeout=60)
+        if r.returncode == 255:  # ssh itself failed, e.g. the Pi is still booting: pi_watch tries again
+            raise ConnectionError(f"ssh {user}@{addr}: {r.stderr.strip() or 'no connection'}")
         if "changed" in r.stdout:
-            print(f"  Pi {env_file}: MQTT_HOST -> {laptop_ip}")
+            print(f"  Pi {env_file}: MQTT_HOST -> {laptop_ip}", flush=True)
 
 
 def install(user: str, addr: str) -> None:
@@ -217,7 +216,10 @@ def main() -> None:
         found += 1
         print(f"\nFOUND {ROLE[user]} Pi '{host}': ssh {user}@{addr}   [{where}]")
         if args.update and "%" not in addr:
-            update(user, addr, mine)
+            try:
+                update(user, addr, mine)
+            except (ConnectionError, subprocess.TimeoutExpired) as e:
+                print(f"  update failed, run this again: {e}")
         if args.install:
             install(user, addr)
     if not found:

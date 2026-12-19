@@ -109,12 +109,22 @@ class RoverStatusMsg(BaseModel):
 
     rover_id: str
     ts: float = Field(default_factory=now)
-    mode: Literal["idle", "manual", "follow"]
+    mode: Literal["idle", "manual", "follow", "patrol", "find", "home", "guard"]
     battery: float | None = Field(None, description="BrickPi battery, volts")
     distance_cm: float | None = Field(None, description="ultrasonic, None when no echo")
     blocked: bool = False
     left_dps: float = 0
     right_dps: float = 0
+
+
+class RoverEventMsg(BaseModel):
+    """Something the rover did or saw by itself. Topic: lms/rover/{rover_id}/event"""
+
+    rover_id: str
+    ts: float = Field(default_factory=now)
+    kind: str = Field(description="found, guard, patrol, ask, seen")
+    text: str = Field(max_length=300)
+    photo: str | None = Field(None, description="JPEG, base64")
 
 
 class AlertMsg(BaseModel):

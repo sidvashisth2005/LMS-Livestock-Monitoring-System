@@ -4,7 +4,7 @@
 #   .\infra\sleep_dashboard.ps1 [-DelaySeconds 3]
 param([int]$DelaySeconds = 0)
 Start-Sleep -Seconds $DelaySeconds
-$patterns = "backend\.supervise|backend\.workers\.|backend\.api\.main|simulator\.run|rover\.server|barn\.serial_bridge"
+$patterns = "backend\.supervise|backend\.workers\.|backend\.api\.main|simulator\.run|rover\.server|barn\.serial_bridge|broker_beacon\.py|service_watch\.py"
 $keep = "piwatch|pi_watch"
 # supervisors first (so they do not restart the children), then the children
 foreach ($pass in 1, 2) {

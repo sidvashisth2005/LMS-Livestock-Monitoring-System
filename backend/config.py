@@ -31,6 +31,10 @@ class Settings:
     # drone vision server on rover Pi #2 (it reads the drone Pi's camera over Wi-Fi)
     drone_url: str = os.environ.get("DRONE_URL", "")
     drone_token: str = os.environ.get("DRONE_TOKEN", "")
+    # health alerts: which belt voice commands mean by "the belt", and whether a critical alert sends the rover
+    # to the animal without anybody pressing the button (off unless ROVER_AUTO_ALERT=1)
+    rover_belt: str = os.environ.get("ROVER_BELT") or "C001"
+    rover_auto_alert: bool = os.environ.get("ROVER_AUTO_ALERT", "") == "1"
     telegram_token: str = os.environ.get("TELEGRAM_BOT_TOKEN", "")
     telegram_chat_id: str = os.environ.get("TELEGRAM_CHAT_ID", "")
 

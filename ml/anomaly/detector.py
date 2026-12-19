@@ -358,11 +358,19 @@ class Detector:
     # ---------------- checks ----------------
     def _check_fever(self, m, a, herd_temp) -> list[AlertMsg]:
         cfg = self.cfg
-        if a.temp_s is None or herd_temp is None:
+        if a.temp_s is None:
             return []
-        cond = a.temp_s >= cfg.fever_temp and a.temp_s - herd_temp >= cfg.fever_margin
+        if herd_temp is None:
+            # fewer than 5 collars (a pilot, or one belt): nothing to compare with, so ask for a
+            # clearly high temperature, and only warn because a hot day can't be ruled out
+            cond = a.temp_s >= cfg.fever_critical_temp
+        else:
+            cond = a.temp_s >= cfg.fever_temp and a.temp_s - herd_temp >= cfg.fever_margin
         if not self._held(a, "fever", cond, m.ts, cfg.fever_hold):
             return self._clear(m.animal_id, "fever", m.ts) if not cond else []
+        if herd_temp is None:
+            text = f"Possible fever: {a.temp_s:.1f} C (no herd to compare with)"
+            return self._raise(m.animal_id, "fever", "warning", m.ts, text, a.temp_s)
         sev = "critical" if a.temp_s >= cfg.fever_critical_temp else "warning"
         return self._raise(
             m.animal_id,

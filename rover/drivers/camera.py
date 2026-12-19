@@ -8,12 +8,15 @@ make_camera("pixy2")           Pixy2 raw frames over USB (temporary camera)
 make_camera("mjpeg:http://10.0.0.5:8090/stream.mjpg")   another Pi's camera over Wi-Fi (the drone)
 """
 
+import logging
 import math
 import threading
 import time
 
 import cv2
 import numpy as np
+
+log = logging.getLogger("camera")
 
 
 class Camera:
@@ -24,6 +27,7 @@ class Camera:
         self._lock = threading.Lock()
         self._running = True
         self.fps = 0.0
+        self.frame_at = time.monotonic()  # when the last picture came
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
 
@@ -39,6 +43,7 @@ class Camera:
                 continue
             with self._lock:
                 self._frame = frame
+                self.frame_at = time.monotonic()
             count += 1
             if time.time() - t0 >= 2:
                 self.fps = count / (time.time() - t0)
@@ -128,6 +133,7 @@ class Picamera2Camera(Camera):
     def close(self):
         super().close()
         self.cam.stop()
+        self.cam.close()  # or it cannot be opened again in this process
 
 
 class Pixy2Camera(Camera):
@@ -250,6 +256,82 @@ class MjpegCamera(Camera):
         self._running = False
         self._drop()  # unblocks a pending read
         self._thread.join(timeout=2)
+
+
+class SelfHealingCamera:
+    """A camera that opens itself again: a loose cable, or one that stops sending pictures, must not
+    need a restart. read() is None (not an old picture) while there is nothing fresh."""
+
+    def __init__(self, spec: str, stale_s: float = 3.0, retry_s: float = 1.0):
+        self.spec, self.stale_s, self.retry_s = spec, stale_s, retry_s
+        self.name = spec
+        self._cam: Camera | None = None
+        self._running = True
+        self._why = ""
+        self._open()  # at once, so a wrong `spec` is reported at start
+        self._thread = threading.Thread(target=self._watch, daemon=True)
+        self._thread.start()
+
+    def _open(self) -> None:
+        try:
+            cam = make_camera(self.spec)
+        except ValueError:
+            raise  # not a camera that failed: a spec that can never work
+        except Exception as e:
+            if str(e) != self._why:
+                self._why = str(e)
+                log.warning("camera %s does not open (%s); trying every %.0f s", self.spec, e, self.retry_s)
+            return
+        log.info("camera %s open", self.spec)
+        self._why = ""
+        self._cam, self.name = cam, cam.name
+
+    def _watch(self) -> None:
+        while self._running:
+            time.sleep(self.retry_s)
+            cam = self._cam
+            if cam is None:
+                try:
+                    self._open()
+                except Exception:
+                    log.exception("camera")
+            elif not self._fresh(cam):
+                log.warning("camera %s stopped sending pictures; opening it again", self.spec)
+                self._cam = None
+                # a hung driver can hang in close() too: do not wait for it forever
+                closer = threading.Thread(target=self._close, args=(cam,), daemon=True)
+                closer.start()
+                closer.join(timeout=5)
+
+    @staticmethod
+    def _close(cam: Camera) -> None:
+        try:
+            cam.close()
+        except Exception as e:
+            log.warning("closing the camera: %s", e)
+
+    def _fresh(self, cam: Camera) -> bool:
+        return time.monotonic() - cam.frame_at < self.stale_s
+
+    @property
+    def fps(self) -> float:
+        cam = self._cam
+        return cam.fps if cam is not None and self._fresh(cam) else 0.0
+
+    def read(self) -> np.ndarray | None:
+        cam = self._cam
+        return cam.read() if cam is not None and self._fresh(cam) else None
+
+    def close(self) -> None:
+        self._running = False
+        self._thread.join(timeout=2)
+        if self._cam is not None:
+            self._close(self._cam)
+
+
+def open_camera(spec: str) -> SelfHealingCamera:
+    """make_camera(), but it keeps itself going (for the servers)."""
+    return SelfHealingCamera(spec)
 
 
 def make_camera(spec: str, headers: dict | None = None) -> Camera:
