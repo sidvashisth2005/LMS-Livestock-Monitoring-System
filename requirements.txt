@@ -1,9 +1,13 @@
-# Python packages for the laptop:  pip install -r requirements.txt
-# (setup_pi.sh installs what the Raspberry Pis need)
-fastapi
-uvicorn
-httpx
-python-dotenv
-numpy
-opencv-python
-pytest
+# Python packages for the laptop (START_LMS.bat installs them). The rover's are in rover/requirements.txt.
+pydantic>=2.8
+paho-mqtt>=2.1
+redis>=5
+psycopg[binary,pool]>=3.2
+python-dotenv>=1
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pyjwt>=2.9
+httpx>=0.27
+# only for the pretend rover (START_LMS.bat -MockRover) and the tests
+numpy>=2.0
+opencv-python-headless>=4.9

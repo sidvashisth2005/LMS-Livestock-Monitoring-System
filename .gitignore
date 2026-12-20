@@ -1,13 +1,19 @@
-# passwords
+# passwords and tokens
 .env
-# saved readings
-lms.db*
-# made by Python and PlatformIO
+.env.*
+!.env.example
+firmware/**/include/lms_config.h
+# made by Python, Node, PlatformIO and LMS itself
 __pycache__/
+.venv/
 .pytest_cache/
 .ruff_cache/
-.venv/
 .pio/
+node_modules/
+logs/
+simulator/out/
+# the rover's own wheel measurements
+/calibration.json
 # too large for git
 *.mp4
 *.pptx
