@@ -1,0 +1,13 @@
+# passwords
+.env
+# saved readings
+lms.db*
+# made by Python and PlatformIO
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.pio/
+# too large for git
+*.mp4
+*.pptx
